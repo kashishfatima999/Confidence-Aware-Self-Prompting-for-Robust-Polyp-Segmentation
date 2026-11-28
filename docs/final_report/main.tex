@@ -8,6 +8,7 @@
 \usepackage{textcomp}
 \usepackage{xcolor}
 \usepackage{booktabs}
+\usepackage{multirow}
 \usepackage{microtype}
 \usepackage{url}
 \usepackage[hidelinks]{hyperref}
@@ -24,10 +25,20 @@
 \title{Confidence-Aware Self-Prompting for Robust Polyp Segmentation Under Image and Domain Shifts}
 
 \author{
-  \IEEEauthorblockN{Kashish Fatima\IEEEauthorrefmark{1}, Khushbakht Sohail\IEEEauthorrefmark{2}, and Zahra Saeed\IEEEauthorrefmark{3}}
-  \IEEEauthorblockA{Department of Computer Science, National University of Computer and Emerging Sciences (FAST-NUCES)\\
+  \IEEEauthorblockN{Kashish Fatima}
+  \IEEEauthorblockA{\textit{FAST-NUCES}\\
   Lahore, Pakistan\\
-  Email: \IEEEauthorrefmark{1}l242605@lhr.nu.edu.pk, \IEEEauthorrefmark{2}l242604@lhr.nu.edu.pk, \IEEEauthorrefmark{3}l242512@lhr.nu.edu.pk}
+  l242605@lhr.nu.edu.pk}
+  \and
+  \IEEEauthorblockN{Khushbakht Sohail}
+  \IEEEauthorblockA{\textit{FAST-NUCES}\\
+  Lahore, Pakistan\\
+  l242604@lhr.nu.edu.pk}
+  \and
+  \IEEEauthorblockN{Zahra Saeed}
+  \IEEEauthorblockA{\textit{FAST-NUCES}\\
+  Lahore, Pakistan\\
+  l242512@lhr.nu.edu.pk}
 }
 
 \maketitle
@@ -47,6 +58,9 @@ Polyp segmentation, YOLOv8, SAM 2, domain shift, confidence calibration, prompt 
 
 % Section 3: Datasets & Preprocessing (Lead: Khushbakht Sohail)
 \input{sections/data}
+
+% Section 4: Detector Characterization & Baseline (Lead: Khushbakht Sohail)
+\input{sections/bias_analysis}
 
 % Section 4: Methodology & Architecture (Lead: Zahra Saeed)
 \input{sections/methodology}

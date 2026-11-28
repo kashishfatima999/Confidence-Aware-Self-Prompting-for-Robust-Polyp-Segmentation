@@ -26,7 +26,10 @@ CASP v1 incorporates candidate expansion, center-point prompt injection, and ite
     \item \textbf{Proposal Partitioning:} Detections are partitioned into confident detections ($c_i \ge 0.60$) and uncertain candidates ($0.25 \le c_i < 0.60$).
     \item \textbf{Multi-Candidate Expansion:} Each uncertain box is expanded by $10\%$ and $20\%$ along each dimension:
     \begin{equation}
-        \mathbf{b}' = [x_c - (1+\alpha)\tfrac{w}{2}, y_c - (1+\alpha)\tfrac{h}{2}, x_c + (1+\alpha)\tfrac{w}{2}, y_c + (1+\alpha)\tfrac{h}{2}]
+    \begin{aligned}
+        \mathbf{b}' = \big[&x_c - (1+\alpha)\tfrac{w}{2},\; y_c - (1+\alpha)\tfrac{h}{2},\\
+        &x_c + (1+\alpha)\tfrac{w}{2},\; y_c + (1+\alpha)\tfrac{h}{2}\big]
+    \end{aligned}
     \end{equation}
     where $\alpha \in \{0.10, 0.20\}$ and $(x_c, y_c)$ is the box centroid.
     \item \textbf{Point-Prompt Injection:} A positive foreground point prompt is placed at $(x_c, y_c)$ to reinforce polyp center saliency.
