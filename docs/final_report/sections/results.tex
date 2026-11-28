@@ -35,7 +35,7 @@ Oracle ($O$, GT boxes $\to$ SAM 2)    & 0.945 & 0.898 & 0.947 & 0.950 & 1.000 & 
 \end{tabular}
 \end{table*}
 
-\begin{table}[htbp]
+\begin{table*}[t]
 \caption{Paired Bootstrap Differences (95\% Confidence Intervals)}
 \label{tab:paired_differences}
 \centering
@@ -51,7 +51,7 @@ $F_C - C$ & $+0.002$ [$-0.003, +0.007$] & $-0.001$ [$-0.008, +0.005$] \\
 $F_C - T$ & $+0.002$ [$-0.003, +0.006$] & $-0.003$ [$-0.010, +0.002$] \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
 \subsection{Analysis of Cross-Hospital Domain Shift}
 On the training distribution (Kvasir-SEG), baseline $B$ achieves a respectable Dice of $0.831$, missing $18$ frames ($9.0\%$). However, under cross-hospital evaluation on CVC-ClinicDB, baseline performance collapses to $0.677$ Dice, with missed diseased frames surging to $144$ ($23.5\%$).
@@ -63,19 +63,12 @@ Lowering the admission threshold to $t_{\text{low}} = 0.25$ ($T$) and applying C
 \end{itemize}
 Because the $95\%$ bootstrap confidence intervals exclude zero with large margins on both datasets (Table~\ref{tab:paired_differences}), the gain over the baseline is statistically conclusive.
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{phase4_c_vs_b.png}
-\caption{Per-image Dice comparison between CASP ($C$) and Baseline ($B$) on Kvasir-SEG (left) and CVC-ClinicDB (right). The vertical line at $x=0$ denotes polyps missed entirely by the baseline but recovered by CASP.}
-\label{fig:c_vs_b}
-\end{figure}
-
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.95\textwidth]{phase4_examples_clinicdb.png}
-\caption{Qualitative segmentation comparisons on CVC-ClinicDB under domain shift: (a) top five cases where CASP successfully recovers polyps missed by the baseline; (b) bottom five challenging cases featuring mucosal occlusions and low-contrast lesions.}
-\label{fig:qualitative_clinicdb}
+\includegraphics[width=0.92\textwidth]{phase4_c_vs_b.png}
+\caption{Per-image Dice comparison between CASP ($C$) and Baseline ($B$) on Kvasir-SEG (left) and CVC-ClinicDB (right). The vertical cluster at $x=0$ denotes polyps missed by the baseline but recovered by CASP.}
+\label{fig:c_vs_b}
 \end{figure*}
 
 \subsection{Qualitative Comparisons}
-Fig.~\ref{fig:c_vs_b} plots per-image Dice pairs ($B$ vs.\ $C$). The prominent vertical clusters at $x=0$ visually capture the clinical value of confidence gating: images where baseline YOLO predicted nothing ($c < 0.50$, yielding Dice $= 0$), but where threshold relaxation admitted the proposal, enabling SAM 2 to outline the lesion cleanly. Fig.~\ref{fig:qualitative_clinicdb} illustrates qualitative examples from CVC-ClinicDB, showing that when candidate boxes are provided to SAM 2, boundary delineation remains robust across varying morphologies.
+Fig.~\ref{fig:c_vs_b} plots per-image Dice pairs ($B$ vs.\ $C$). The prominent vertical clusters at $x=0$ capture the clinical value of confidence gating: frames where baseline YOLO predicted nothing ($c < 0.50$, Dice $= 0$), but threshold relaxation admitted the proposal, enabling SAM 2 to outline the lesion cleanly. Representative best and worst qualitative segmentations on CVC-ClinicDB are shown in Appendix Fig.~\ref{fig:qualitative_clinicdb}.

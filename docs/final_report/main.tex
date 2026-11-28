@@ -11,6 +11,8 @@
 \usepackage{microtype}
 \usepackage{url}
 \usepackage[hidelinks]{hyperref}
+\usepackage{placeins}
+\usepackage{enumitem}
 \usepackage{tikz}
 \usetikzlibrary{shapes.geometric, arrows.meta, positioning, fit, calc}
 
@@ -64,23 +66,24 @@ Polyp segmentation, YOLOv8, SAM 2, domain shift, confidence calibration, prompt 
 % Section 9: Hosted Interactive Demo & Functionality (Lead: Khushbakht Sohail)
 \input{sections/demo}
 
-% Section 10: Implementation Challenges & Mitigations (Lead: Zahra Saeed)
+% Section 10: Implementation Challenges & Limitations (Lead: Zahra Saeed)
 \input{sections/challenges}
-
-% Section 11: Limitations (Lead: Zahra Saeed)
 \input{sections/limitations}
 
 % Section 12: Conclusion & Future Work (Lead: Kashish Fatima)
 \input{sections/conclusion}
 
 % Team Contributions & Responsibility Mapping
+\FloatBarrier
 \input{sections/team_contributions}
 
 % References
+\FloatBarrier
 \bibliographystyle{IEEEtran}
 \bibliography{references}
 
 % Appendix
+\FloatBarrier
 \appendix
 \input{appendix/tables}
 

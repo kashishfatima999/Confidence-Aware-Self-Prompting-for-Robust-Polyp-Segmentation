@@ -33,9 +33,9 @@ We systematically evaluated eight alternative box-filtering criteria to determin
 None of the candidate-level geometric or foundation scores successfully isolated true lesions without simultaneously discarding valid polyps.
 
 \subsection{Multi-Seed Replication (Seed 42 vs.\ Seed 43)}
-To confirm that findings were not idiosyncratic artifacts of random initialization in detector seed $42$, an identical training run was conducted using seed $43$ (\texttt{runs\_phase5\_s43/}, DL-47). Table~\ref{tab:seed_comparison} compares key quantities across both independently trained detectors.
+To confirm that findings were not idiosyncratic artifacts of detector initialization in seed $42$, an identical training run was conducted using seed $43$. Table~\ref{tab:seed_comparison} compares key quantities across both independently trained detectors.
 
-\begin{table}[htbp]
+\begin{table*}[t]
 \caption{Replication Comparison Across Independent Detector Training Seeds}
 \label{tab:seed_comparison}
 \centering
@@ -43,6 +43,7 @@ To confirm that findings were not idiosyncratic artifacts of random initializati
 \begin{tabular}{lcccc}
 \toprule
  & \multicolumn{2}{c}{\textbf{Kvasir-SEG Test}} & \multicolumn{2}{c}{\textbf{CVC-ClinicDB}} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5}
 \textbf{Metric / Quantity} & \textbf{Seed 42} & \textbf{Seed 43} & \textbf{Seed 42} & \textbf{Seed 43} \\
 \midrule
 Baseline ($B$) Dice           & 0.831 & 0.856 & 0.677 & 0.712 \\
@@ -57,7 +58,7 @@ Extra-box frames ($T \to F$)  & $29 \to 21$& $25 \to 19$& $59 \to 29$  & $56 \to
 Box F1 ($T \to F$)            & $.871 \to .894$ & $.852 \to .873$ & $.799 \to .808$ & $.815 \to .825$ \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
 The replication establishes three invariant properties across random initializations:
 \begin{enumerate}
