@@ -1,0 +1,82 @@
+% Section 8: Error Analysis and Theoretical Insights
+% Author / Integrator: Kashish Fatima (Lead)
+% Documenting the error analysis and theoretical derivations of Zahra Saeed
+% Mathematical oracle factorization, SAM 2 IoU head AUROC proof, Bayes prior, failure taxonomy.
+
+\section{Error Analysis and Theoretical Insights}
+\label{sec:error_analysis}
+
+\subsection{Mathematical Decomposition of the Oracle Gap}
+Because an image with zero predicted mask receives a Dice of $0.0$, the expected dataset Dice factors cleanly into:
+\begin{equation}
+    \mathbb{E}[\text{Dice}] = P(\text{mask} > 0) \cdot \mathbb{E}[\text{Dice} \mid \text{mask} > 0].
+    \label{eq:factorization}
+\end{equation}
+Table~\ref{tab:oracle_factorization} decomposes the performance gap between the threshold-only model ($T$) and the ground-truth oracle ($O$).
+
+\begin{table}[htbp]
+\caption{Factorization of Mean Dice and Oracle Gap Breakdown}
+\label{tab:oracle_factorization}
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Dataset \& Pipeline} & $P(\text{mask}>0)$ & $\mathbb{E}[\text{Dice}\mid \text{mask}]$ & \textbf{Mean Dice} & \textbf{Oracle Gap} \\
+\midrule
+\textit{Kvasir-SEG Test} & & & & \\
+Baseline ($B$)   & 0.910 & 0.913 & 0.831 & 0.121 \\
+Threshold ($T$)  & 0.995 & 0.898 & 0.893 & 0.059 \\
+Oracle ($O$)     & 1.000 & 0.952 & 0.952 & --- \\
+\midrule
+\textit{CVC-ClinicDB} & & & & \\
+Baseline ($B$)   & 0.765 & 0.886 & 0.677 & 0.268 \\
+Threshold ($T$)  & 0.877 & 0.866 & 0.760 & 0.186 \\
+Oracle ($O$)     & 1.000 & 0.945 & 0.945 & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On Kvasir-SEG, $91.5\%$ of the remaining oracle deficit ($0.054$ of $0.059$) is attributable to boundary quality on detected images ($\mathbb{E}[\text{Dice}\mid\text{mask}]$) rather than misses. On CVC-ClinicDB, however, $62.4\%$ of the oracle deficit ($0.116$ of $0.186$) is driven by missed frames ($P(\text{mask}) = 0.877$). This proves that under domain shift, the primary performance bottleneck is detector proposal failure rather than segmentation delineation.
+
+\subsection{Why SAM 2 Fails as a Proposal Filter}
+SAM 2 outputs a predicted IoU score $s \in [0, 1]$ alongside each mask, representing the network's confidence in prompt-to-mask boundary alignment~\cite{ravi2024sam2}. In earlier planning, it was hypothesized that setting $s_{\min} = 0.60$ or $0.80$ would discard spurious false-positive detections.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{phase5_box_signals.png}
+\caption{Box-level signal distributions on candidate proposals ($0.25 \le c < 0.50$). While SAM 2 predicted IoU scores (middle) are identically high for true polyps and false boxes, global image context (right) provides strong class discrimination.}
+\label{fig:box_signals}
+\end{figure}
+
+To evaluate this rigorously, every candidate proposal in the uncertain band $[0.25, 0.50]$ was matched against ground-truth boxes via Hungarian matching (IoU $\ge 0.50$). Fig.~\ref{fig:box_signals} and Table~\ref{tab:auroc} report Area Under the ROC Curve (AUROC) metrics with bootstrap $95\%$ CIs.
+
+\begin{table}[htbp]
+\caption{AUROC Discrimination of Signals in the Uncertain Band [$0.25, 0.50$]}
+\label{tab:auroc}
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+\textbf{Signal Feature} & \textbf{Boxes ($n$)} & \textbf{Kvasir AUROC [95\% CI]} & \textbf{ClinicDB AUROC [95\% CI]} \\
+\midrule
+YOLO Confidence ($c$)       & $39$ / $117$ & 0.448 [0.254, 0.641] & 0.519 [0.418, 0.626] \\
+SAM 2 Score ($s$)           & $39$ / $117$ & 0.527 [0.340, 0.708] & 0.469 [0.366, 0.580] \\
+Product ($c \times s$)      & $39$ / $117$ & 0.471 [0.278, 0.666] & 0.512 [0.406, 0.615] \\
+Context ($\neg \exists c \ge 0.50$) & $39$ / $117$ & \textbf{0.766} [0.647, 0.875] & \textbf{0.678} [0.594, 0.762] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In the candidate band, SAM 2's predicted IoU score achieves AUROCs of $0.527$ on Kvasir and $0.469$ on ClinicDB—statistically indistinguishable from random chance. In fact, $91.3\%$ of false-positive boxes on Kvasir and $96.4\%$ on ClinicDB receive SAM 2 scores $\ge 0.80$. Because SAM 2 is class-agnostic, it outlines mucosal folds, air bubbles, and light reflections cleanly, assigning them high mask confidence. The prompter cannot judge semantic lesion identity.
+
+\subsection{Clinical Prior and Fallback Rule $F$}
+While proposal-level scores fail, image-level context provides powerful discrimination: the binary indicator $\mathbb{I}(\neg \exists c \ge 0.50)$ achieves AUROCs of $0.766$ and $0.678$ (Table~\ref{tab:auroc}). Under asymmetric clinical costs~\cite{elkan2001foundations}, an uncertain detection should be accepted if and only if $P(\text{polyp} \mid \text{box}) \cdot \text{Cost}(\text{miss}) > (1 - P(\text{polyp} \mid \text{box})) \cdot \text{Cost}(\text{false alarm})$. When a frame lacks any confident box, $P(\text{polyp} \mid \text{band box}) \approx 0.52$, making acceptance optimal. When a confident box already exists, $P(\text{second polyp} \mid \text{band box}) < 0.05$, making suppression optimal.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{phase5_fallback_taxonomy.png}
+\caption{Failure taxonomy transitions comparing Baseline ($B$), Threshold ($T$), and Fallback ($F_C$) on CVC-ClinicDB. Rule $F$ cuts extra-box errors from $59$ to $29$ while preserving the recovered missed cases.}
+\label{fig:fallback_taxonomy}
+\end{figure}
+
+Fig.~\ref{fig:fallback_taxonomy} visualizes the resulting error taxonomy shifts. Fallback Rule $F_C$ cuts extra-box errors on ClinicDB from $59$ down to $29$ ($50.8\%$ reduction), raising box precision from $0.671$ to $0.716$ and box F1 from $0.746$ to $0.759$ without forfeiting recovered polyps.

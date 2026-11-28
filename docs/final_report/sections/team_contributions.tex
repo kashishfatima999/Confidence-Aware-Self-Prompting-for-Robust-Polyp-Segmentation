@@ -1,0 +1,73 @@
+% Section: Team Contributions and Project Responsibilities
+% Details factual technical contributions across Phases 2-5,
+% and records Phase 6 modular LaTeX ownership.
+
+\section*{Team Contributions and Responsibilities}
+\label{sec:team_contributions}
+
+To ensure complete academic transparency and proper institutional credit, this section documents the demonstrated technical contributions of each team member throughout the project lifecycle (Phases 2--5), followed by the division of ownership for the Phase 6 report sections and technical assets.
+
+\subsection*{Part A: Historical Project Contributions (Phases 2--5)}
+
+\textbf{Kashish Fatima (Group Lead, 24L-2605):}
+\begin{itemize}
+    \item \textit{Phase 2 (Architecture, Setup \& Data Pipeline):} Designed the initial repository architecture, git branching protocols, directory hierarchy, \texttt{.gitignore}, requirements specifications, and continuous integration workflow (\texttt{.github/workflows/ci.yml}); engineered the primary Kvasir-SEG data verification and preprocessing pipeline (\texttt{src/data/prepare\_kvasir.py}), shared bounding-box and mask conversion library (\texttt{src/data/common.py}), deterministic dataset split protocol (\texttt{splits/kvasir\_*.txt}), automated input integrity verification reports (\texttt{reports/verification.json}), test suites, and Phase 2 submission package.
+    \item \textit{Phase 3 (Evaluation Harness, GPU Runs \& Core Experiments):} Designed and implemented the automated evaluation harness (\texttt{src/eval/metrics.py}, \texttt{src/eval/summarize.py}) and experiment configurations (\texttt{configs/experiments/*.yaml}); personally executed the complete sequence of Colab GPU sessions on October 15--16, 2026, comprising YOLOv8-m detector training (\texttt{configs/yolo\_train.yaml}), candidate detection cache generation across all datasets (\texttt{runs/detections/}), baseline ($B$), threshold ($T$), and oracle ($O$) pipeline runs, validation grid sweeps (\texttt{casp\_val\_grid.csv}), and CASP evaluations ($C$, $C_{\text{all}}$, $C_{\text{noiter}}$); compiled all result tables, generated sample qualitative figures, and drafted the initial Phase 3 report.
+    \item \textit{Phase 4 (Coordination, Review \& Table Consolidation):} Maintained project governance, decision logs (DL-39, DL-40), and open item tracking; conducted pull-request reviews; consolidated paired bootstrap metric tables and verified subgroup evaluation outputs locally.
+    \item \textit{Phase 5 (Theoretical Co-development, Analysis \& Assembly):} Co-developed Fallback Rule $F$ (DL-44) and the candidate box-level AUROC evaluation protocol (DL-45); authored decision logs DL-44 through DL-47; wrote Section 1 experimental results and paired difference analyses; conducted pull-request reviews, verified Hugging Face Space functionality, and assembled the Phase 5 report and submission package.
+\end{itemize}
+
+\textbf{Khushbakht Sohail (Member 2, 24L-2604):}
+\begin{itemize}
+    \item \textit{Phase 2 (External Dataset Pipeline):} Implemented the external CVC-ClinicDB preprocessing and verification pipeline (\texttt{src/data/prepare\_clinicdb.py}), verified mask pairing and bounding boxes, and generated exploratory dataset statistics.
+    \item \textit{Phase 3 (Baseline Detector Characterization):} Co-developed and documented baseline detector sections, analyzed training loss curves, and evaluated baseline reproduction metrics.
+    \item \textit{Phase 4 (Subgroup Bias Analysis):} Executed subgroup bias evaluations across patient and imaging covariates (polyp size, image brightness, contrast, polyp count, and corruptions); generated quantitative bias tables and selected representative CVC-ClinicDB qualitative comparison examples (DL-43).
+    \item \textit{Phase 5 (Demo Engineering \& Deployment):} Developed the interactive multi-pipeline Gradio web application (\texttt{app/app.py}) and managed its cloud deployment on Hugging Face Spaces (ZeroGPU); authored unit tests with a mocked SAM 2 predictor (\texttt{tests/test\_app\_logic.py}); generated the fallback failure taxonomy visualization and authored documentation for error analysis and reproducibility.
+\end{itemize}
+
+\textbf{Zahra Saeed (Member 3, 24L-2512):}
+\begin{itemize}
+    \item \textit{Phase 2 (Environment Setup \& Corruptions):} Verified baseline code dependencies; configured environment sanity checks and engineered the 9-setting synthetic image corruption test suite (\texttt{src/data/make\_corruptions.py}).
+    \item \textit{Phase 3 (Methodology \& Prompter):} Developed the SAM 2 wrapper interface (\texttt{src/pipeline/sam2\_prompter.py}) and CASP v1 prompt refinement routines (\texttt{src/pipeline/refine.py}); authored report sections on methodology and initial ablations.
+    \item \textit{Phase 4 (Comparative Statistical Analysis):} Computed non-parametric paired bootstrap confidence intervals; defined the image-level failure taxonomy and authored error analysis documentation.
+    \item \textit{Phase 5 (Theoretical Analysis \& Replication):} Implemented candidate box-level AUROC discrimination analysis (\texttt{src/eval/filter\_analysis.py}); executed Colab GPU training for detector seed 43 (\texttt{src/eval/seed\_compare.py}); derived theoretical insights on SAM 2 IoU head class-agnosticism and authored the Phase 5 analysis notebook (\texttt{notebooks/07\_phase5\_analysis.ipynb}).
+\end{itemize}
+
+\subsection*{Part B: Phase 6 Report Responsibilities and Section Ownership}
+
+For Phase 6, report authoring and asset maintenance are distributed among team members according to the following allocated ownership structure:
+
+\begin{itemize}
+    \item \textbf{Kashish Fatima (Group Lead, 24L-2605):}
+    \begin{itemize}
+        \item Master LaTeX document configuration, typography, preamble, and package management (\texttt{main.tex}).
+        \item Automated continuous integration PDF compilation workflow (\texttt{.github/workflows/build\_final\_report.yml}).
+        \item Abstract (\texttt{sections/abstract.tex}).
+        \item Introduction and clinical motivation (\texttt{sections/introduction.tex}).
+        \item Related work (\texttt{sections/related\_work.tex}).
+        \item Experimental setup, evaluation metrics, confidence intervals, and execution matrix (\texttt{sections/experimental\_setup.tex}).
+        \item Conclusion and clinical takeaways (\texttt{sections/conclusion.tex}).
+        \item Final report integration, cross-referencing, multi-section consistency audits, and submission package management.
+    \end{itemize}
+    
+    \item \textbf{Khushbakht Sohail (Member 2, 24L-2604):}
+    \begin{itemize}
+        \item Datasets and preprocessing section (\texttt{sections/data.tex}).
+        \item Data-pipeline flowchart diagram and corruption samples (Fig.~\ref{fig:data_pipeline}, Fig.~\ref{fig:corruptions}).
+        \item Detector characterization and baseline benchmark descriptions.
+        \item Subgroup bias evaluation section and covariate analysis.
+        \item Interactive demo section, deployment architecture, and smoke test assets (\texttt{sections/demo.tex}, Fig.~\ref{fig:demo}).
+        \item Detailed appendix tables for corruption metrics and subgroup analysis (\texttt{appendix/tables.tex}).
+    \end{itemize}
+    
+    \item \textbf{Zahra Saeed (Member 3, 24L-2512):}
+    \begin{itemize}
+        \item System architecture vector diagram and CASP flowchart (Fig.~\ref{fig:casp_architecture}).
+        \item Methodology section, formal CASP mathematical formulation, and Fallback Rule $F$ (\texttt{sections/methodology.tex}).
+        \item Primary experimental results and paired comparison analysis (\texttt{sections/results.tex}, Fig.~\ref{fig:paired_dice}, Fig.~\ref{fig:clinicdb_qualitative}).
+        \item Ablation studies, threshold sensitivity, and second-seed stability (\texttt{sections/ablation.tex}).
+        \item Error analysis, failure taxonomy, and candidate-band AUROC discrimination (\texttt{sections/error_analysis.tex}, Fig.~\ref{fig:auroc_signals}, Fig.~\ref{fig:error_taxonomy}).
+        \item Practical challenges and engineering log (\texttt{sections/challenges.tex}).
+        \item Limitations and bounds on proposal quality (\texttt{sections/limitations.tex}).
+    \end{itemize}
+\end{itemize}

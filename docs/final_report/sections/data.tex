@@ -1,0 +1,47 @@
+% Section 3: Datasets and Preprocessing
+% Author / Integrator: Kashish Fatima (Lead)
+% Documenting the technical work of Khushbakht Sohail (ClinicDB) and Kashish Fatima (Kvasir-SEG)
+% Details Kvasir-SEG, CVC-ClinicDB, verification protocols, and 9 corruptions.
+
+\section{Datasets and Preprocessing}
+\label{sec:data}
+
+To rigorously evaluate segmentation performance under domain and image distribution shifts, two distinct open-access colonoscopy datasets and a synthetic image-shift benchmark are employed.
+
+\subsection{Primary Dataset: Kvasir-SEG}
+Kvasir-SEG~\cite{jha2020kvasir} comprises $1{,}000$ high-resolution colonoscopy frames collected at Oslo University Hospital, Norway, with expert pixel-level polyp annotations verified by a senior gastroenterologist. Following strict evaluation hygiene, the dataset was deterministically partitioned into:
+\begin{itemize}
+    \item \textbf{Training Split:} $700$ images ($70\%$) used for detector training.
+    \item \textbf{Validation Split:} $100$ images ($10\%$) used strictly for hyperparameter selection and threshold tuning ($t_{\text{low}}, t_{\text{high}}$).
+    \item \textbf{Held-out Test Split:} $200$ images ($20\%$) held out exclusively for final model benchmarking.
+\end{itemize}
+Bounding-box ground-truth coordinates were extracted directly from the outer contours of binary lesion masks.
+
+\subsection{External Domain Shift: CVC-ClinicDB}
+To test cross-center domain generalization, we utilize CVC-ClinicDB~\cite{bernal2015wm}, comprising $612$ video frames ($384 \times 288$ resolution) acquired from Hospital Clinic, Barcelona, Spain. In contrast to prior works that combine or cross-validate on mixed datasets, CVC-ClinicDB is maintained strictly as an external zero-shot test set: neither detector nor segmenter ever saw, trained on, or tuned thresholds using any ClinicDB image. CVC-ClinicDB exhibits marked distribution shifts relative to Kvasir-SEG: polyps are physically smaller ($7.8\%$ vs.\ $12.3\%$ mean mucosal area coverage), image resolution is lower ($384 \times 288$ vs.\ variable $332 \times 487$ to $1920 \times 1072$), and mucosal illumination differs.
+
+\subsection{Data Verification and Integrity Checking}
+Both datasets underwent automated verification via dedicated pipelines (\texttt{prepare\_kvasir.py} and \texttt{prepare\_clinicdb.py}). Checks enforced: (1) strict $1:1$ image-to-mask file correspondence, (2) strict binary mask values ($\{0, 255\}$), (3) non-empty lesion verification, and (4) stable cryptographic hash logging (\texttt{reports/verification.json}). Split allocations were permanently frozen in versioned text files (\texttt{splits/kvasir\_*.txt}) to guarantee byte-for-byte reproducibility across runs.
+
+\subsection{Image-Shift Robustness Benchmark}
+To evaluate robustness against optical and sensor degradation commonly encountered in real clinical endoscopes, nine synthetic corruption sets were generated from the $200$ held-out Kvasir test images (\texttt{make\_corruptions.py}) across three severity levels:
+\begin{enumerate}
+    \item \textbf{Gaussian Noise:} Sensor noise modeled with variance $\sigma^2 \in \{0.04, 0.08, 0.16\}$.
+    \item \textbf{Defocus Blur:} Optical lens defocusing via Gaussian blur with radius $r \in \{2, 4, 8\}$.
+    \item \textbf{Illumination Drift:} Combined contrast and brightness shifts (contrast factors $0.7, 0.5, 0.3$; brightness offsets $-30, -50, -70$).
+\end{enumerate}
+This yields an additional $1{,}800$ evaluation instances ($9 \times 200$), providing a granular stress-test of detection confidence under controlled image quality degradation.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{phase4_error_taxonomy.png}
+\caption{Data and candidate flow through the CASP validation and inference pipelines, highlighting prompt routing and error taxonomy categorization.}
+\label{fig:data_pipeline}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{corruption_examples.png}
+\caption{Representative synthetic image-shift corruptions applied to Kvasir-SEG test images: Gaussian noise, defocus blur, and illumination drift across three severity levels.}
+\label{fig:corruptions}
+\end{figure}

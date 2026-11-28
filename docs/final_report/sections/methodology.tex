@@ -1,0 +1,50 @@
+% Section 4: Methodology and Architecture
+% Author / Integrator: Kashish Fatima (Lead)
+% Documenting the technical work of Zahra Saeed (prompter, CASP) and Kashish Fatima (eval harness)
+% Details Baseline B, Threshold T, CASP C, and Fallback Rule F.
+
+\section{Methodology}
+\label{sec:methodology}
+
+The complete pipeline connects an upstream object detector to a downstream foundation segmenter through confidence-aware prompting and context-gated fallback selection, as illustrated in Fig.~\ref{fig:casp_architecture}.
+
+\subsection{Two-Stage Baseline Pipeline ($B$)}
+Following Mansoori et al.~\cite{mansoori2024self}, the baseline pipeline operates sequentially:
+\begin{enumerate}
+    \item \textbf{Detection:} Given colonoscopy image $I \in \mathbb{R}^{H \times W \times 3}$, YOLOv8-m predicts a set of candidate detections $\mathcal{D} = \{(\mathbf{b}_i, c_i)\}_{i=1}^N$, where $\mathbf{b}_i = [x_{\min}, y_{\min}, x_{\max}, y_{\max}]$ is the bounding box and $c_i \in [0, 1]$ is the class confidence score.
+    \item \textbf{Filtering:} Boxes satisfying $c_i \ge t_{\text{high}} = 0.50$ are admitted. If $\mathcal{D}_{0.5} = \emptyset$, an empty binary mask $\hat{M} = \mathbf{0}_{H \times W}$ is returned.
+    \item \textbf{Segmentation:} For each admitted box $\mathbf{b}_i$, frozen SAM 2 (Hiera-Large) predicts a binary mask $m_i \in \{0, 1\}^{H \times W}$.
+    \item \textbf{Aggregation:} Individual masks are aggregated via pixel-wise union: $\hat{M}_B = \bigvee_{i} m_i$.
+\end{enumerate}
+
+\subsection{Threshold-Only Control ($T$)}
+To decouple the impact of threshold relaxation from geometric prompt engineering, we define the threshold-only baseline $T$. Pipeline $T$ executes identically to $B$, but lowers the admission threshold to $t_{\text{low}} = 0.25$, passing all raw detections with $c_i \ge 0.25$ directly to SAM 2 without modification.
+
+\subsection{Confidence-Aware Self-Prompting (CASP v1, $C$)}
+CASP v1 incorporates candidate expansion, center-point prompt injection, and iterative self-prompting:
+\begin{enumerate}
+    \item \textbf{Proposal Partitioning:} Detections are partitioned into confident detections ($c_i \ge 0.60$) and uncertain candidates ($0.25 \le c_i < 0.60$).
+    \item \textbf{Multi-Candidate Expansion:} Each uncertain box is expanded by $10\%$ and $20\%$ along each dimension:
+    \begin{equation}
+        \mathbf{b}' = [x_c - (1+\alpha)\tfrac{w}{2}, y_c - (1+\alpha)\tfrac{h}{2}, x_c + (1+\alpha)\tfrac{w}{2}, y_c + (1+\alpha)\tfrac{h}{2}]
+    \end{equation}
+    where $\alpha \in \{0.10, 0.20\}$ and $(x_c, y_c)$ is the box centroid.
+    \item \textbf{Point-Prompt Injection:} A positive foreground point prompt is placed at $(x_c, y_c)$ to reinforce polyp center saliency.
+    \item \textbf{Iterative Self-Prompting:} SAM 2 generates an initial mask $m_i^{(0)}$ alongside a predicted IoU score $s_i^{(0)}$. In iteration 1, $m_i^{(0)}$ is fed back into SAM 2's mask-prompt input alongside the refined box to produce $m_i^{(1)}$.
+    \item \textbf{Acceptance Gate:} Mask $m_i^{(1)}$ is accepted if SAM 2's predicted IoU satisfies $s_i^{(1)} \ge s_{\min} = 0.60$ and the mask fill fraction is at least $10\%$ of box area.
+\end{enumerate}
+
+\subsection{Context-Aware Fallback Rule ($F$)}
+Lowering the threshold to $0.25$ recovers polyps but increases false-positive boxes. To resolve this trade-off without retraining, we exploit clinical domain epidemiology: in routine colonoscopy screening, over $95\%$ of frames contain at most one polyp~\cite{bernal2015wm, jha2020kvasir}. 
+
+Consequently, the presence of a confident detection ($c \ge 0.50$) implies that secondary candidate detections in the $[0.25, 0.50]$ band are statistically far more likely to represent spurious mucosal folds than secondary polyps. Conversely, when zero detections reach $0.50$, the uncertain candidate is likely a true polyp whose confidence score deflated under domain shift.
+
+We formalize Fallback Rule $F$ at the image level:
+\begin{equation}
+    \hat{M}_{F_C}(I) = 
+    \begin{cases}
+        \hat{M}_B(I), & \text{if } \exists (\mathbf{b}_i, c_i) \in \mathcal{D} \text{ with } c_i \ge 0.50, \\
+        \hat{M}_C(I), & \text{if } \forall (\mathbf{b}_i, c_i) \in \mathcal{D}, c_i < 0.50.
+    \end{cases}
+\end{equation}
+Similarly, $F_T(I)$ pairs baseline $B$ with threshold-only $T$. Crucially, Rule $F$ uses only the pre-existing thresholds ($0.25$ and $0.50$) and is evaluated on held-out test splits without post-hoc tuning.

@@ -1,0 +1,64 @@
+% Section 1: Introduction
+% Author: Kashish Fatima (Lead)
+% Details clinical problem, two-stage YOLO-SAM 2 coupling, domain shift failure mode,
+% four core contributions, and roadmap.
+
+\section{Introduction}
+\label{sec:introduction}
+
+Colorectal cancer remains the third most commonly diagnosed malignancy and the second leading cause of cancer mortality worldwide. Colonoscopy is the gold standard for clinical screening and mucosal lesion assessment. Precise computerized localization and pixel-level delineation of polyps during examination provides critical diagnostic support, reducing operator fatigue and mitigating the rate of missed adenomatous lesions.
+
+Deep learning architectures for polyp segmentation have evolved from specialized convolutional networks (e.g., U-Net, PraNet) toward modular, foundation-model paradigms. Notably, Mansoori et al.~\cite{mansoori2024self} proposed coupling an object detector (YOLOv8) with a frozen Segment Anything Model (SAM 2)~\cite{ravi2024sam2}. In this two-stage pipeline, the detector predicts bounding-box proposals, which serve as visual prompts directing SAM 2 to synthesize pixel-accurate segmentation masks. Because SAM 2 is trained on diverse massive-scale natural video and image datasets, its zero-shot boundary delineation capabilities are formidable.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+    node distance=1.0cm and 1.2cm,
+    box/.style={rectangle, draw=black!75, fill=blue!8, thick, minimum width=2.4cm, minimum height=1.0cm, align=center, font=\small},
+    decision/.style={diamond, draw=black!75, fill=orange!12, thick, aspect=1.8, align=center, font=\footnotesize},
+    process/.style={rectangle, draw=black!75, fill=green!10, thick, minimum width=2.2cm, minimum height=0.9cm, align=center, font=\footnotesize},
+    output/.style={rectangle, rounded corners, draw=black!75, fill=purple!10, thick, minimum width=2.2cm, minimum height=0.9cm, align=center, font=\small},
+    arrow/.style={-Latex, thick, draw=black!80}
+]
+    % Nodes
+    \node[box] (input) {Endoscopic\\Image $I$};
+    \node[box, right=of input] (yolo) {YOLOv8-m\\Detector ($s42/s43$)};
+    \node[decision, right=of yolo] (gate) {Confidence\\$c \ge 0.50$?};
+    
+    % Upper branch (Confident)
+    \node[process, above right=0.4cm and 1.0cm of gate] (baseline_prompt) {Baseline Prompt\\$B: c \ge 0.50$};
+    
+    % Lower branch (Uncertain)
+    \node[decision, below right=0.4cm and 1.0cm of gate] (band) {Candidate Band\\$0.25 \le c < 0.50$?};
+    \node[process, right=of band] (casp_refine) {CASP Refinement\\($\pm 10\%, \pm 20\%$, center)};
+    
+    % Gating & Prompter
+    \node[box, right=1.6cm of baseline_prompt] (sam2) {Frozen SAM 2\\(Hiera-Large)};
+    \node[decision, below=1.2cm of sam2] (rulef) {Fallback Rule $F$:\\$\exists c \ge 0.50$ in $I$?};
+    \node[output, right=1.6cm of rulef] (final) {Final Mask\\$\hat{M}$};
+
+    % Paths
+    \draw[arrow] (input) -- (yolo);
+    \draw[arrow] (yolo) -- (gate);
+    \draw[arrow] (gate) |- node[near start, above] {Yes} (baseline_prompt);
+    \draw[arrow] (gate) |- node[near start, below] {No} (band);
+    \draw[arrow] (band) -- node[above] {Yes} (casp_refine);
+    \draw[arrow] (band) |- node[near start, below] {No ($c < 0.25$)} ++(1.0,-0.8) node[right, font=\tiny] {Discard};
+    \draw[arrow] (baseline_prompt) -- (sam2);
+    \draw[arrow] (casp_refine) -| (sam2);
+    \draw[arrow] (sam2) -- (rulef);
+    \draw[arrow] (rulef) -- node[above] {Synthesize} (final);
+\end{tikzpicture}
+\caption{System architecture of the Confidence-Aware Self-Prompting (CASP) framework and context-aware Fallback Rule $F$. YOLOv8-m proposals are filtered into baseline ($c \ge 0.50$) and candidate band ($0.25 \le c < 0.50$) prompts, evaluated through SAM 2, and gated via image-level single-polyp prior context.}
+\label{fig:casp_architecture}
+\end{figure*}
+
+However, the efficacy of this two-stage paradigm rests entirely on a fragile premise: that the upstream detector reliably proposes valid lesion prompts. Under hospital domain shift (e.g., training on Kvasir-SEG and testing on CVC-ClinicDB) and optical image corruptions, deep convolutional detectors experience predictive confidence deflation~\cite{ovadia2019can}. On out-of-distribution endoscopic imagery, the median confidence of true polyp bounding boxes drops from $0.873$ to $0.794$, causing standard operational thresholds ($c \ge 0.50$) to prematurely miss $23.5\%$ ($144$ of $612$) of diseased frames.
+
+To address this failure mode, confidence-aware self-prompting (CASP) explores whether lowering the proposal admission threshold ($t_{\text{low}} = 0.25$) and refining candidate boxes geometrically can restore pipeline sensitivity. This paper presents an exhaustive empirical and theoretical analysis of this two-stage interaction, delivering four primary contributions:
+\begin{enumerate}
+    \item \textbf{Controlled Mechanism Dissection:} Through paired bootstrap evaluation across in-distribution and external hospital datasets, we demonstrate that downstream Dice gains ($+0.061$ on Kvasir, $+0.080$ on ClinicDB) are driven entirely by threshold-mediated recall recovery. In contrast, prompt coordinate expansion and iterative self-prompting are statistically neutral ($C - T \approx 0$).
+    \item \textbf{Characterization of Foundation Model Confidence:} We provide empirical AUROC proof that SAM 2's predicted IoU head functions class-agnostically, evaluating prompt boundary agreement rather than semantic lesion validity (AUROC $0.47$--$0.53$ on candidate proposals), rendering it incapable of filtering false-positive boxes.
+    \item \textbf{Bayesian Context-Aware Fallback ($F$):} Leveraging the clinical epidemiological prior that $>95\%$ of colonoscopy frames contain at most one polyp, we formulate an image-level fallback selection rule ($F_C$) that eliminates $50\%$ of extra false-box errors under domain shift while preserving maximum segmentation recall.
+    \item \textbf{Robustness, Replication, and Deployment:} We characterize performance across nine optical corruption modes, verify reproducibility using an independent detector training seed ($s43$), and validate functional multi-pipeline execution in a live ZeroGPU web demonstration.
+\end{enumerate}
