@@ -1,15 +1,207 @@
+
 % Section 3: Datasets and Preprocessing
-% Owner: Khushbakht Sohail
+% Author: Khushbakht Sohail
+% Sources: docs/data_report.md, src/data/prepare_kvasir.py,
+% src/data/prepare_clinicdb.py, src/data/make_corruptions.py
 
 \section{Datasets and Preprocessing}
 \label{sec:data}
 
-We evaluate segmentation robustness across two colonoscopy benchmarks and a synthetic image-shift suite:
+The experiments use two colonoscopy image datasets to evaluate
+polyp segmentation under both in-domain and cross-domain conditions.
+Kvasir-SEG is used as the primary dataset for detector training,
+validation, and held-out testing, while CVC-ClinicDB is reserved
+exclusively for external evaluation. In addition, controlled image
+corruptions are applied to the Kvasir-SEG test split to assess
+robustness against image-quality degradation.
 
+\subsection{Primary Dataset: Kvasir-SEG}
+
+Kvasir-SEG~\cite{jha2020kvasir} contains 1,000 colonoscopy images
+with corresponding pixel-level polyp segmentation masks. The dataset
+was collected at Oslo University Hospital and provides expert
+annotations for evaluating automated polyp segmentation.
+
+The dataset was divided into three fixed subsets:
 \begin{itemize}
-    \item \textbf{Kvasir-SEG}~\cite{jha2020kvasir}: $1{,}000$ high-resolution colonoscopy frames from Oslo University Hospital with expert binary masks, deterministically split into $700$ training, $100$ validation (hyperparameter and threshold tuning), and $200$ held-out test images.
-    \item \textbf{CVC-ClinicDB}~\cite{bernal2015wm}: $612$ frames ($384 \times 288$) from Hospital Clinic, Barcelona, retained strictly as an unseen zero-shot domain-shift test set. Compared to Kvasir-SEG, ClinicDB exhibits smaller polyps ($7.8\%$ vs.\ $12.3\%$ mean image area), lower resolution, and distinct mucosal illumination.
-    \item \textbf{Image-Shift Corruptions}: Nine synthetic corruptions applied to the $200$ Kvasir-SEG test images ($1{,}800$ total frames) across three severity levels: Gaussian noise ($\sigma^2 \in \{0.04, 0.08, 0.16\}$), Gaussian defocus blur ($r \in \{2, 4, 8\}$), and illumination drift (contrast factors $0.7, 0.5, 0.3$ paired with brightness offsets $-30, -50, -70$). Representative samples appear in Appendix Fig.~\ref{fig:corruptions}.
+    \item \textbf{Training:} 700 images (70\%) used to train YOLOv8-m.
+    \item \textbf{Validation:} 100 images (10\%) used for model
+    selection and confidence-threshold decisions.
+    \item \textbf{Testing:} 200 images (20\%) reserved for final
+    evaluation.
 \end{itemize}
 
-Automated integrity checks verified $1:1$ image-to-mask pairing, strict binary mask values ($\{0, 255\}$), non-empty lesions, and ground-truth bounding-box extraction from outer lesion contours.
+To ensure reproducibility, image identifiers were sorted and
+shuffled using random seed 42. The resulting assignments were saved
+in version-controlled split files:
+\texttt{kvasir\_train.txt}, \texttt{kvasir\_val.txt}, and
+\texttt{kvasir\_test.txt}.
+
+The resulting splits contain 749, 107, and 207 mask-derived
+bounding boxes, respectively. The original images are retained
+without resizing during preprocessing.
+
+\subsection{External Dataset: CVC-ClinicDB}
+
+CVC-ClinicDB~\cite{bernal2015wm} contains 612 colonoscopy frames
+with corresponding manually annotated polyp masks. The images
+were acquired at Hospital Clínic, Barcelona, Spain, and have a
+fixed resolution of $384 \times 288$ pixels.
+
+Unlike Kvasir-SEG, CVC-ClinicDB is used exclusively as an
+external test dataset. None of its images are used to train
+YOLOv8-m or tune the confidence thresholds. All 612 images are
+assigned to the test split, containing 646 mask-derived bounding
+boxes.
+
+This separation allows the model to be evaluated under
+cross-dataset and cross-hospital domain shift.
+
+\subsection{Dataset Verification and Preprocessing}
+
+Both datasets were processed using dedicated automated
+preprocessing pipelines:
+\texttt{src/data/prepare\_kvasir.py} and
+\texttt{src/data/prepare\_clinicdb.py}.
+
+The pipelines perform the following checks and transformations:
+\begin{enumerate}
+    \item Verify one-to-one correspondence between image and
+    ground-truth mask files.
+    \item Check that images and masks can be decoded and have
+    matching dimensions.
+    \item Convert masks to grayscale and apply a threshold of
+    127 to obtain binary masks containing only 0 and 255.
+    \item Identify connected foreground components and derive
+    bounding boxes for components occupying at least 0.05\%
+    of the image area.
+    \item Convert the resulting boxes into normalized YOLO
+    format, using class 0 for polyp.
+    \item Save processed images, masks, labels, and verification
+    reports separately from the original raw datasets.
+\end{enumerate}
+
+The Kvasir-SEG source masks are JPEG images and therefore contain
+compression-related pixel values that are not exactly 0 or 255.
+Thresholding at 127 produces unambiguous binary masks because
+no mask pixels have values between 11 and 244. A total of 143
+small isolated components were identified. These components
+are retained in the segmentation ground truth but ignored
+when deriving detector bounding boxes.
+
+The official Kvasir-SEG bounding-box file was also compared
+against mask-derived boxes. The two definitions agreed on
+982 of the 1,000 images under the adopted comparison criteria.
+Discrepancies were found in 18 images; consequently, boxes
+derived consistently from segmentation masks were used for
+both datasets.
+
+\subsection{Statistical Comparison of the Datasets}
+
+Table~\ref{tab:dataset_comparison} summarizes the principal
+differences between the two datasets.
+
+\begin{table}[t]
+\centering
+\caption{Statistical Comparison of Kvasir-SEG and CVC-ClinicDB}
+\label{tab:dataset_comparison}
+\small
+\begin{tabular}{lcc}
+\toprule
+\textbf{Property} & \textbf{Kvasir-SEG} & \textbf{ClinicDB} \\
+\midrule
+Total images & 1,000 & 612 \\
+Image resolution & 333 distinct & $384 \times 288$ \\
+Mean width (px) & 625.292 & 384 \\
+Mean height (px) & 545.228 & 288 \\
+Mask-derived boxes & 1,063 & 646 \\
+Mean polyp area (\%) & 15.391 & 9.166 \\
+Mean brightness & 97.477 & 76.195 \\
+Mean grayscale contrast & 59.408 & 54.166 \\
+Evaluation role & Train/Val/Test & External Test \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The external dataset has lower average image brightness and
+contrast, lower spatial resolution, and smaller average polyp
+area. These differences provide a practical basis for evaluating
+the effect of domain shift on detector confidence and
+segmentation performance.
+
+\subsection{Data Preparation Pipeline}
+
+Figure~\ref{fig:data_pipeline} illustrates the preprocessing
+workflow applied before model training and evaluation.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    node distance=0.55cm,
+    block/.style={
+        rectangle,
+        rounded corners,
+        draw,
+        align=center,
+        minimum width=0.72\columnwidth,
+        minimum height=0.65cm,
+        font=\footnotesize
+    },
+    arrow/.style={-{Stealth[length=2mm]}, thick}
+]
+\node[block] (raw) {Raw Colonoscopy Images and Masks};
+\node[block, below=of raw] (verify)
+    {Dataset Verification\\Image--Mask Pairing, Resolution and Integrity};
+\node[block, below=of verify] (clean)
+    {Mask Cleaning\\Grayscale Conversion and Thresholding at 127};
+\node[block, below=of clean] (boxes)
+    {Connected Components and Bounding-Box Extraction};
+\node[block, below=of boxes] (split)
+    {Dataset Assignment\\Kvasir: 700 / 100 / 200\\ClinicDB: 612 External Test Images};
+\node[block, below=of split] (output)
+    {Processed Images, Binary Masks, YOLO Labels\\and Verification Reports};
+
+\draw[arrow] (raw) -- (verify);
+\draw[arrow] (verify) -- (clean);
+\draw[arrow] (clean) -- (boxes);
+\draw[arrow] (boxes) -- (split);
+\draw[arrow] (split) -- (output);
+\end{tikzpicture}
+\caption{Dataset preprocessing and preparation workflow.}
+\label{fig:data_pipeline}
+\end{figure}
+
+\subsection{Synthetic Image-Shift Benchmark}
+
+To assess robustness against degraded image quality, nine
+synthetic corruption settings were generated from the 200
+held-out Kvasir-SEG test images. Three corruption types were
+applied at three severity levels, producing 1,800 additional
+evaluation instances.
+
+The corruption settings are:
+\begin{enumerate}
+    \item \textbf{Gaussian Blur:} Gaussian filtering with
+    standard deviations $\sigma \in \{1,2,4\}$ pixels.
+    \item \textbf{Brightness--Contrast Shift:} Contrast factors
+    of $\{0.8,0.6,0.4\}$ combined with brightness offsets
+    of $\{-20,-40,-60\}$.
+    \item \textbf{Gaussian Noise:} Additive Gaussian noise
+    with standard deviations $\{10,20,40\}$ on the
+    8-bit image intensity scale.
+\end{enumerate}
+
+Only the test images are corrupted. Their corresponding
+segmentation masks and YOLO labels are copied unchanged,
+ensuring that the ground-truth polyp locations remain fixed.
+Noise generation uses deterministic per-image seeds, and
+corrupted images are saved in PNG format to avoid introducing
+additional JPEG compression artifacts.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{corruption_examples.png}
+\caption{Examples of synthetic image corruptions applied to
+Kvasir-SEG test images at different severity levels.}
+\label{fig:corruptions}
+\end{figure*}

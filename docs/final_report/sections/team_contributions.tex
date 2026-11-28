@@ -1,20 +1,20 @@
 % Section: Team Contributions and Project Responsibilities
-% Concise, fair summary of historical technical contributions (Phases 2-5)
-% and Phase 6 report ownership.
+% Clean academic presentation of historical technical contributions (Phases 2-5)
+% and Phase 6 report section ownership.
 
 \section*{Team Contributions}
 \label{sec:team_contributions}
 
 \subsection*{Historical Technical Contributions (Phases 2--5)}
 \begin{itemize}[leftmargin=*, itemsep=3pt, topsep=2pt, parsep=0pt]
-    \item \textbf{Kashish Fatima (Group Lead, 24L-2605):} Designed repository architecture, CI testing, Kvasir-SEG preprocessing, shared data utilities, deterministic splits, and evaluation harness; personally executed all primary Colab GPU runs (YOLOv8-m training, detection caches, $B$, $T$, $O$, validation grid sweeps, $C$, $C_{\text{all}}$, $C_{\text{noiter}}$); consolidated paired bootstrap tables; co-developed Fallback Rule $F$ and box-level AUROC protocol; coordinated reviews and phase submissions.
-    \item \textbf{Khushbakht Sohail (24L-2604):} Built the external CVC-ClinicDB preprocessing and verification pipeline and dataset statistics; characterized baseline detector performance; executed subgroup bias evaluations across polyp size, contrast, brightness, and polyp count; developed and deployed the interactive Gradio application on Hugging Face Spaces with mocked SAM 2 unit tests and failure taxonomy plots.
-    \item \textbf{Zahra Saeed (24L-2512):} Configured baseline environment sanity checks and engineered the 9-setting synthetic corruption benchmark; implemented the SAM 2 prompter wrapper and CASP v1 refinement logic; computed paired bootstrap comparisons and defined the failure taxonomy; implemented box-level AUROC discrimination analysis, executed seed-43 Colab GPU training, and derived theoretical insights on SAM 2 class-agnosticism.
+    \item \textbf{Kashish Fatima (Group Lead, 24L-2605):} Architected the repository, CI test suite, Kvasir-SEG preprocessing pipeline, shared data utilities, deterministic splits, and evaluation harness; personally executed all primary Colab GPU runs (YOLOv8-m training, detection caches, $B$, $T$, $O$, validation grid sweeps, $C$, $C_{\text{all}}$, $C_{\text{noiter}}$); consolidated paired bootstrap tables; co-developed Fallback Rule $F$ and the box-level AUROC protocol; coordinated reviews and phase submissions.
+    \item \textbf{Khushbakht Sohail (Member 2, 24L-2604):} Built the external CVC-ClinicDB preprocessing and verification pipeline and dataset statistics; characterized baseline detector performance; executed subgroup bias evaluations across polyp size, contrast, brightness, and polyp count; developed and deployed the interactive Gradio application on Hugging Face Spaces with mocked SAM 2 unit tests and failure taxonomy plots.
+    \item \textbf{Zahra Saeed (Member 3, 24L-2512):} Configured baseline environment sanity checks and engineered the nine-setting synthetic corruption benchmark; implemented the SAM 2 prompter wrapper and CASP v1 refinement logic; computed paired bootstrap comparisons and defined the failure taxonomy; implemented box-level AUROC discrimination analysis, executed seed-43 Colab GPU training, and derived theoretical insights on SAM 2 class-agnosticism.
 \end{itemize}
 
 \subsection*{Phase 6 Report Ownership}
 \begin{itemize}[leftmargin=*, itemsep=2pt, topsep=2pt, parsep=0pt]
     \item \textbf{Kashish Fatima (24L-2605):} Master LaTeX configuration, CI PDF build workflow, Abstract, Introduction, Related Work, Experimental Setup, Conclusion, and final integration.
-    \item \textbf{Khushbakht Sohail (24L-2604):} Datasets section, corruption/bias appendix tables, and Interactive Demo section with supporting visual assets.
+    \item \textbf{Khushbakht Sohail (24L-2604):} Datasets and Preprocessing, Detector Characterization and Baseline Performance, Interactive Demo, and Appendix benchmark/bias tables.
     \item \textbf{Zahra Saeed (24L-2512):} System architecture diagram (Fig.~\ref{fig:casp_architecture}), Methodology, Main Results (Fig.~\ref{fig:c_vs_b}), Ablation Studies, Error Analysis (Fig.~\ref{fig:box_signals}, Fig.~\ref{fig:fallback_taxonomy}), and Challenges \& Limitations.
 \end{itemize}
