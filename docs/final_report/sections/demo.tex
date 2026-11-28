@@ -1,7 +1,95 @@
-% Section: Interactive Demo and Reproducibility
-% Owner: Khushbakht Sohail
 
-\section{Interactive Demo}
+% Section 9: System Functionality and Hosted Interactive Demo
+
+\section{System Functionality and Interactive Demo}
 \label{sec:demo}
 
-To demonstrate end-to-end functionality, we deployed an interactive Gradio web application on Hugging Face Spaces (\url{https://huggingface.co/spaces/sugarrmelonnnnn/casp-polyp-segmentation}) using ZeroGPU dynamic NVIDIA A10G allocation. Given an uploaded colonoscopy frame, the application runs YOLOv8-m once ($c = 0.05$), caches SAM 2 image embeddings once, and renders side-by-side segmentation overlays and agreement metrics for Baseline ($B$), Threshold-only ($T$), CASP ($C$), and Fallback ($F_C$). Automated unit tests with a mocked SAM 2 predictor verify single-pass embedding caching and Rule $F$ branching in continuous integration; representative UI outputs are shown in Appendix Fig.~\ref{fig:demo_screenshots}.
+To demonstrate the practical functionality of the proposed system, an
+interactive web application was developed using Gradio
+(\texttt{app/app.py}) and deployed on Hugging Face Spaces.
+
+\subsection{Application Architecture}
+
+The application allows users to upload colonoscopy images and compare
+the segmentation outputs of four pipeline variants
+($B, T, C, F_C$) through side-by-side visualizations.
+
+The inference process follows these steps:
+
+\begin{enumerate}
+    \item \textbf{Single Detector Execution:}
+    YOLOv8-m processes each uploaded image once using a low confidence
+    threshold of $c = 0.05$. The resulting detections and confidence
+    scores are reused by the pipeline variants.
+
+    \item \textbf{Shared Segmentation Prompter:}
+    The SAM 2 prompter is initialized for the uploaded image.
+    The baseline ($B$) uses detections with $c \geq 0.50$,
+    while the threshold-only variant ($T$) uses detections with
+    $c \geq 0.25$. The CASP variant ($C$) applies the proposed
+    confidence-aware prompting strategy.
+
+    \item \textbf{Fallback Selection:}
+    The fallback variant ($F_C$) checks whether at least one
+    detection has confidence $c \geq 0.50$. If such a detection
+    exists, it selects the baseline output $\hat{M}_B$;
+    otherwise, it selects the CASP output $\hat{M}_C$.
+
+    \item \textbf{Visual Comparison:}
+    The interface displays the resulting segmentation overlays
+    for all four variants, allowing users to inspect their
+    differences on the same input image.
+\end{enumerate}
+
+\begin{figure*}[t]
+\centering
+\begin{minipage}{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{phase5_kvasir_demo.png}\\[3pt]
+    {\footnotesize (a) Kvasir-SEG test frame}
+\end{minipage}\hfill
+\begin{minipage}{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{phase5_clinicdb_demo.png}\\[3pt]
+    {\footnotesize (b) CVC-ClinicDB test frame}
+\end{minipage}
+\caption{Functional examples of the hosted Gradio application.
+The interface displays segmentation overlays for the four pipeline
+variants ($B, T, C, F_C$) using uploaded colonoscopy images.}
+\label{fig:demo_screenshots}
+\end{figure*}
+
+\subsection{Cloud Deployment}
+
+The application is deployed on Hugging Face Spaces at:
+
+\begin{center}
+\url{https://huggingface.co/spaces/sugarrmelonnnnn/casp-polyp-segmentation}
+\end{center}
+
+The deployment uses the ZeroGPU environment to support GPU-dependent
+inference in a hosted application. GPU allocation is handled through
+the \texttt{@spaces.GPU} decorator for the relevant inference
+functions. Model caching is used to avoid unnecessary repeated
+initialization and loading during application use.
+
+\subsection{Automated Unit Testing}
+
+Application logic is tested independently of live GPU hardware
+through the test suite in
+\texttt{tests/test\_app\_logic.py}.
+
+The tests use a mocked SAM 2 prompter to verify important
+application behaviours, including:
+
+\begin{enumerate}
+    \item Reuse of image embeddings during inference.
+    \item Correct handling of the different pipeline variants.
+    \item Selection of the baseline output when a detection
+    satisfies the confidence threshold of $0.50$.
+    \item Selection of the CASP output when no detection
+    satisfies that threshold.
+\end{enumerate}
+
+These tests help verify the fallback logic and application
+behaviour without requiring actual GPU inference.
