@@ -1,0 +1,30 @@
+
+\subsection{Detector Characterization and Baseline Performance}
+
+The object detection stage uses YOLOv8-m, initialized from
+COCO-pretrained weights and fine-tuned using the 700-image
+Kvasir-SEG training split. Training was performed for 50
+epochs at an input resolution of 640 pixels, with a batch
+size of 16 and random seed 42. The best checkpoint was
+selected according to validation mAP50--95.
+
+On the held-out Kvasir-SEG test set, the detector achieved
+an mAP50 of 0.943 and mAP50--95 of 0.747, with precision
+of 0.867 and recall of 0.908. These results indicate that
+the detector performs well on images drawn from the same
+dataset distribution used during training.
+
+The baseline segmentation pipeline ($B$) passes detections
+with confidence scores of at least 0.50 to the frozen SAM 2
+segmenter. Its mean per-image Dice score is 0.831 on
+Kvasir-SEG, with 18 missed images out of 200.
+
+However, when evaluated on the external CVC-ClinicDB
+dataset, baseline Dice decreases to 0.677 and the number
+of missed images increases to 144 out of 612. This
+difference highlights the sensitivity of a fixed
+confidence threshold to cross-dataset distribution shift.
+
+The baseline results therefore provide the reference point
+for evaluating threshold relaxation and confidence-aware
+prompting strategies in subsequent experiments.

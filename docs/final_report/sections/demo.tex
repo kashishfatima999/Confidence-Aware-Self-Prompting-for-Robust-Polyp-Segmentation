@@ -1,20 +1,44 @@
+
 % Section 9: System Functionality and Hosted Interactive Demo
-% Author / Integrator: Kashish Fatima (Lead)
-% Documenting the deployment engineering work of Khushbakht Sohail
-% Details Gradio app on Hugging Face Spaces (ZeroGPU), unit testing, and smoke test evidence.
 
 \section{System Functionality and Interactive Demo}
 \label{sec:demo}
 
-To demonstrate practical system functionality, an interactive web application was engineered using Gradio (\texttt{app/app.py}) and deployed publicly on Hugging Face Spaces under the ZeroGPU hardware environment.
+To demonstrate the practical functionality of the proposed system, an
+interactive web application was developed using Gradio
+(\texttt{app/app.py}) and deployed on Hugging Face Spaces.
 
 \subsection{Application Architecture}
-The application provides side-by-side comparative visualization of the four core pipeline variants ($B, T, C, F_C$) on user-uploaded colonoscopy images:
+
+The application allows users to upload colonoscopy images and compare
+the segmentation outputs of four pipeline variants
+($B, T, C, F_C$) through side-by-side visualizations.
+
+The inference process follows these steps:
+
 \begin{enumerate}
-    \item \textbf{Single-Pass Inference Cache:} YOLOv8-m executes exactly once per image at an ultra-low threshold ($c = 0.05$). All bounding-box coordinates and confidences are cached in memory.
-    \item \textbf{Shared Prompter Evaluation:} The frozen SAM 2 prompter is initialized with the image embedding once. Detections corresponding to $B$ ($c \ge 0.50$), $T$ ($c \ge 0.25$), and $C$ (refined prompts) are segmented sequentially.
-    \item \textbf{Dynamic Fallback Gating:} The application evaluates whether any detection satisfies $c \ge 0.50$. If true, the output mask for $F_C$ is linked to $\hat{M}_B$; otherwise, it is linked to $\hat{M}_C$.
-    \item \textbf{Quantitative Output Table:} Alongside color-blended segmentation overlays (green masks at $40\%$ alpha), the interface computes mask area, mucosal coverage percentage, and pairwise IoU agreement against CASP.
+    \item \textbf{Single Detector Execution:}
+    YOLOv8-m processes each uploaded image once using a low confidence
+    threshold of $c = 0.05$. The resulting detections and confidence
+    scores are reused by the pipeline variants.
+
+    \item \textbf{Shared Segmentation Prompter:}
+    The SAM 2 prompter is initialized for the uploaded image.
+    The baseline ($B$) uses detections with $c \geq 0.50$,
+    while the threshold-only variant ($T$) uses detections with
+    $c \geq 0.25$. The CASP variant ($C$) applies the proposed
+    confidence-aware prompting strategy.
+
+    \item \textbf{Fallback Selection:}
+    The fallback variant ($F_C$) checks whether at least one
+    detection has confidence $c \geq 0.50$. If such a detection
+    exists, it selects the baseline output $\hat{M}_B$;
+    otherwise, it selects the CASP output $\hat{M}_C$.
+
+    \item \textbf{Visual Comparison:}
+    The interface displays the resulting segmentation overlays
+    for all four variants, allowing users to inspect their
+    differences on the same input image.
 \end{enumerate}
 
 \begin{figure}[t]
@@ -29,21 +53,43 @@ The application provides side-by-side comparative visualization of the four core
     \includegraphics[width=\linewidth]{phase5_clinicdb_demo.png}\\
     {\footnotesize (b) CVC-ClinicDB test frame}
 \end{minipage}
-\caption{Functional smoke test of the hosted Gradio web application running on Hugging Face Spaces (ZeroGPU). Four segmentation overlays ($B, T, C, F_C$) and numerical agreement metrics are computed simultaneously from a single detector execution.}
+\caption{Functional examples of the hosted Gradio application.
+The interface displays segmentation overlays for the four pipeline
+variants ($B, T, C, F_C$) using uploaded colonoscopy images.}
 \label{fig:demo_screenshots}
 \end{figure}
 
-\subsection{Cloud Deployment and Resource Constraints}
-The hosted deployment is publicly accessible at:
+\subsection{Cloud Deployment}
+
+The application is deployed on Hugging Face Spaces at:
+
 \begin{center}
 \url{https://huggingface.co/spaces/sugarrmelonnnnn/casp-polyp-segmentation}
 \end{center}
-Several engineering adaptations were implemented to ensure stability in the free cloud container:
-\begin{itemize}
-    \item \textbf{ZeroGPU Dynamic Scheduling:} Decorated inference functions with \texttt{@spaces.GPU} to dynamically allocate NVIDIA A10G compute during forward passes, releasing VRAM during user interaction.
-    \item \textbf{CPU Fallback Compilation:} Pre-compiled SAM 2's custom C++/CUDA kernels for CPU execution, allowing initialization without dedicated host CUDA toolchains.
-    \item \textbf{Model Weights Optimization:} Packaged the YOLOv8-m checkpoint ($52.1\text{MB}$) and SAM 2 Hiera-Large checkpoint ($898\text{MB}$) via Hugging Face Hub caching.
-\end{itemize}
 
-\subsection{Automated Unit Testing Suite}
-To verify the application logic independently of live GPU hardware, an automated test suite was constructed in \texttt{tests/test\_app\_logic.py}. Using a mock SAM 2 prompter that tracks invocation counts and coordinates, four unit tests verify that: (1) image embeddings are computed exactly once per upload, (2) pipeline variants execute correctly across thresholds, (3) Fallback Rule $F$ correctly selects $B$ when a confident detection exists, and (4) Rule $F$ correctly falls back to $C$ when all confidences are below $0.50$. All unit tests pass in continuous integration.
+The deployment uses the ZeroGPU environment to support GPU-dependent
+inference in a hosted application. GPU allocation is handled through
+the \texttt{@spaces.GPU} decorator for the relevant inference
+functions. Model caching is used to avoid unnecessary repeated
+initialization and loading during application use.
+
+\subsection{Automated Unit Testing}
+
+Application logic is tested independently of live GPU hardware
+through the test suite in
+\texttt{tests/test\_app\_logic.py}.
+
+The tests use a mocked SAM 2 prompter to verify important
+application behaviours, including:
+
+\begin{enumerate}
+    \item Reuse of image embeddings during inference.
+    \item Correct handling of the different pipeline variants.
+    \item Selection of the baseline output when a detection
+    satisfies the confidence threshold of $0.50$.
+    \item Selection of the CASP output when no detection
+    satisfies that threshold.
+\end{enumerate}
+
+These tests help verify the fallback logic and application
+behaviour without requiring actual GPU inference.

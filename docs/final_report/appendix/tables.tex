@@ -1,71 +1,137 @@
+
 % Appendix: Supplementary Tables and Granular Benchmarks
-% Author / Integrator: Kashish Fatima (Lead)
-% Documenting the corruption benchmarks and subgroup bias tables produced by the project
 
 \section{Supplementary Tables and Benchmarks}
 \label{sec:appendix_tables}
 
 \subsection{Granular Corruption Benchmark Results}
-Table~\ref{tab:full_corruptions} presents the full breakdown of segmentation performance across all nine synthetic image corruption settings on the $200$-image Kvasir-SEG test set.
+
+Table~\ref{tab:full_corruptions} reports segmentation performance
+under nine synthetic corruption settings on the 200-image
+Kvasir-SEG test set. The evaluated corruptions include Gaussian
+blur, combined brightness--contrast changes, and Gaussian noise
+at three severity levels.
 
 \begin{table*}[t]
-\caption{Segmentation Performance Under Nine Optical Corruption Modes (Kvasir-SEG Test Set, 200 Images)}
+\caption{Segmentation Performance Under Synthetic Image Corruptions
+(Kvasir-SEG Test Set, 200 Images)}
 \label{tab:full_corruptions}
 \centering
 \small
-\begin{tabular}{lcccccccc}
+\begin{tabular}{lcccccc}
 \toprule
- & \multicolumn{2}{c}{\textbf{Baseline ($B$)}} & \multicolumn{2}{c}{\textbf{Threshold-only ($T$)}} & \multicolumn{2}{c}{\textbf{CASP v1 ($C$)}} & \multicolumn{2}{c}{\textbf{Fallback ($F_C$)}} \\
-\textbf{Corruption Setting} & \textbf{Dice [95\% CI]} & \textbf{Misses} & \textbf{Dice [95\% CI]} & \textbf{Misses} & \textbf{Dice [95\% CI]} & \textbf{Misses} & \textbf{Dice [95\% CI]} & \textbf{Misses} \\
+\textbf{Setting} &
+\multicolumn{2}{c}{\textbf{Baseline ($B$)}} &
+\multicolumn{2}{c}{\textbf{CASP ($C$)}} &
+\multicolumn{2}{c}{\textbf{Fallback ($F_C$)}} \\
+\textbf{Corruption} &
+\textbf{Dice [95\% CI]} & \textbf{Misses} &
+\textbf{Dice [95\% CI]} & \textbf{Misses} &
+\textbf{Dice [95\% CI]} & \textbf{Misses} \\
 \midrule
-Clean Test Split           & 0.831 [0.793, 0.865] & 18 & 0.893 [0.869, 0.915] & 1 & 0.891 [0.867, 0.913] & 1 & 0.895 [0.871, 0.916] & 1 \\
+Clean Test Split
+& 0.8307 [0.7921, 0.8705] & 18
+& 0.8914 [0.8678, 0.9120] & 1
+& 0.8929 [0.8702, 0.9138] & 1 \\
+
 \midrule
-Gaussian Blur (Severity 1) & 0.816 [0.776, 0.852] & 20 & 0.884 [0.858, 0.907] & 3 & 0.884 [0.859, 0.906] & 3 & 0.887 [0.862, 0.909] & 3 \\
-Gaussian Blur (Severity 2) & 0.777 [0.732, 0.818] & 28 & 0.868 [0.839, 0.894] & 6 & 0.868 [0.839, 0.894] & 6 & 0.870 [0.841, 0.896] & 6 \\
-Gaussian Blur (Severity 3) & 0.725 [0.672, 0.772] & 36 & 0.832 [0.796, 0.864] & 10& 0.834 [0.798, 0.867] & 10& 0.835 [0.800, 0.867] & 10\\
+Gaussian Blur (Severity 1)
+& 0.8420 [0.8055, 0.8802] & 15
+& 0.8700 [0.8403, 0.8960] & 5
+& 0.8780 [0.8483, 0.9043] & 5 \\
+
+Gaussian Blur (Severity 2)
+& 0.8107 [0.7676, 0.8537] & 21
+& 0.8460 [0.8129, 0.8780] & 8
+& 0.8547 [0.8212, 0.8861] & 8 \\
+
+Gaussian Blur (Severity 3)
+& 0.7236 [0.6707, 0.7764] & 37
+& 0.8057 [0.7705, 0.8421] & 11
+& 0.8080 [0.7712, 0.8448] & 11 \\
+
 \midrule
-Contrast Shift (Severity 1)& 0.825 [0.786, 0.860] & 19 & 0.889 [0.863, 0.912] & 2 & 0.889 [0.863, 0.911] & 2 & 0.892 [0.867, 0.914] & 2 \\
-Contrast Shift (Severity 2)& 0.806 [0.764, 0.844] & 22 & 0.878 [0.850, 0.902] & 3 & 0.879 [0.852, 0.904] & 3 & 0.882 [0.855, 0.906] & 3 \\
-Contrast Shift (Severity 3)& 0.762 [0.714, 0.806] & 30 & 0.853 [0.820, 0.881] & 5 & 0.854 [0.822, 0.883] & 5 & 0.857 [0.825, 0.885] & 5 \\
+Brightness--Contrast (Severity 1)
+& 0.8371 [0.7982, 0.8745] & 17
+& 0.8832 [0.8587, 0.9073] & 3
+& 0.8906 [0.8668, 0.9123] & 3 \\
+
+Brightness--Contrast (Severity 2)
+& 0.8343 [0.7962, 0.8697] & 16
+& 0.8846 [0.8603, 0.9090] & 3
+& 0.8893 [0.8657, 0.9112] & 3 \\
+
+Brightness--Contrast (Severity 3)
+& 0.7987 [0.7536, 0.8413] & 25
+& 0.8384 [0.8027, 0.8726] & 12
+& 0.8424 [0.8062, 0.8752] & 12 \\
+
 \midrule
-Brightness Shift (Sev. 1)  & 0.829 [0.790, 0.863] & 18 & 0.890 [0.865, 0.913] & 1 & 0.890 [0.865, 0.913] & 1 & 0.894 [0.870, 0.916] & 1 \\
-Brightness Shift (Sev. 2)  & 0.820 [0.780, 0.856] & 19 & 0.886 [0.861, 0.909] & 1 & 0.885 [0.860, 0.908] & 1 & 0.888 [0.863, 0.911] & 1 \\
-Brightness Shift (Sev. 3)  & 0.798 [0.755, 0.838] & 22 & 0.876 [0.849, 0.900] & 2 & 0.877 [0.850, 0.901] & 2 & 0.880 [0.853, 0.903] & 2 \\
-\midrule
-Gaussian Noise (Sev. 1)    & 0.801 [0.758, 0.840] & 24 & 0.868 [0.839, 0.893] & 2 & 0.867 [0.839, 0.893] & 2 & 0.868 [0.841, 0.892] & 2 \\
-Gaussian Noise (Sev. 2)    & 0.687 [0.633, 0.743] & 40 & 0.760 [0.712, 0.808] & 23& 0.761 [0.713, 0.809] & 23& 0.741 [0.696, 0.791] & 23\\
-Gaussian Noise (Sev. 3)    & 0.016 [0.001, 0.034] & 196& 0.035 [0.011, 0.060] & 192&0.035 [0.011, 0.060] & 192&0.035 [0.011, 0.060] & 192\\
+Gaussian Noise (Severity 1)
+& 0.8003 [0.7564, 0.8421] & 20
+& 0.8752 [0.8531, 0.8973] & 2
+& 0.8677 [0.8412, 0.8923] & 2 \\
+
+Gaussian Noise (Severity 2)
+& 0.6868 [0.6329, 0.7427] & 40
+& 0.7606 [0.7132, 0.8085] & 23
+& 0.7413 [0.6959, 0.7908] & 23 \\
+
+Gaussian Noise (Severity 3)
+& 0.0155 [0.0011, 0.0337] & 196
+& 0.0346 [0.0107, 0.0597] & 192
+& 0.0346 [0.0107, 0.0597] & 192 \\
 \bottomrule
 \end{tabular}
 \end{table*}
 
-\subsection{Subgroup Bias Analysis}
-Table~\ref{tab:bias_summary} details the paired gain of CASP over baseline ($C - B$) stratified across patient and lesion covariates on both test sets.
+The results show that the confidence-aware pipeline improves
+segmentation Dice over the baseline across the evaluated
+corruption settings. However, severe Gaussian noise remains
+highly challenging for all variants. The fallback strategy
+does not always outperform CASP directly, as its output depends
+on the confidence-based selection rule.
 
-\begin{table}[htbp]
-\caption{Subgroup Bias Analysis: Paired Dice Gain ($C - B$ [95\% CI])}
+\subsection{Subgroup Bias Analysis}
+
+Table~\ref{tab:bias_summary} reports paired Dice gain
+($C-B$) across lesion-size, image-contrast, and polyp-count
+subgroups. The sample count and confidence intervals are
+reported separately for Kvasir-SEG and CVC-ClinicDB.
+
+\begin{table*}[t]
+\caption{Subgroup Analysis: Paired Dice Gain ($C-B$) with 95\% Confidence Intervals}
 \label{tab:bias_summary}
 \centering
 \small
-\begin{tabular}{lccc}
+\begin{tabular}{llccc}
 \toprule
-\textbf{Subgroup / Covariate} & \textbf{Images ($n$)} & \textbf{Kvasir-SEG} & \textbf{CVC-ClinicDB} \\
+\textbf{Covariate} & \textbf{Subgroup} &
+\textbf{Kvasir-SEG ($n=200$)} &
+\textbf{CVC-ClinicDB ($n=612$)} \\
 \midrule
-\textit{Polyp Size Terstile} & & & \\
-Small Polyps ($< 4.5\%$ area)  & $67$ / $204$ & $+0.088$ [$+0.035, +0.148$] & $+0.098$ [$+0.068, +0.132$] \\
-Medium Polyps ($4.5$--$12\%$)  & $66$ / $204$ & $+0.052$ [$+0.012, +0.098$] & $+0.076$ [$+0.046, +0.108$] \\
-Large Polyps ($> 12\%$ area)   & $67$ / $204$ & $+0.043$ [$+0.008, +0.084$] & $+0.066$ [$+0.034, +0.101$] \\
+\multirow{3}{*}{Polyp Size}
+& Low & $67:\ +0.061$ [$+0.019,\ +0.112$] & $204:\ +0.100$ [$+0.064,\ +0.138$] \\
+& Medium & $66:\ +0.037$ [$-0.006,\ +0.091$] & $204:\ +0.041$ [$+0.017,\ +0.068$] \\
+& High & $67:\ +0.084$ [$+0.028,\ +0.151$] & $204:\ +0.100$ [$+0.067,\ +0.137$] \\
 \midrule
-\textit{Image Contrast Terstile} & & & \\
-Low Contrast                   & $67$ / $204$ & $+0.064$ [$+0.019, +0.114$] & $+0.088$ [$+0.056, +0.123$] \\
-Medium Contrast                & $66$ / $204$ & $+0.058$ [$+0.016, +0.106$] & $+0.078$ [$+0.048, +0.110$] \\
-High Contrast                  & $67$ / $204$ & $+0.061$ [$+0.018, +0.110$] & $+0.074$ [$+0.044, +0.106$] \\
+\multirow{3}{*}{Image Contrast}
+& Low & $67:\ +0.051$ [$+0.010,\ +0.103$] & $204:\ +0.079$ [$+0.046,\ +0.116$] \\
+& Medium & $66:\ +0.023$ [$-0.014,\ +0.072$] & $204:\ +0.087$ [$+0.054,\ +0.123$] \\
+& High & $67:\ +0.108$ [$+0.051,\ +0.176$] & $204:\ +0.075$ [$+0.043,\ +0.110$] \\
 \midrule
-\textit{Number of Polyps} & & & \\
-Single Polyp ($n_{\text{gt}}=1$) & $184$ / $585$ & $+0.062$ [$+0.033, +0.092$] & $+0.079$ [$+0.059, +0.100$] \\
-Multiple Polyps ($n_{\text{gt}}\ge 2$) & $16$ / $27$ & $+0.050$ [$-0.010, +0.120$] & $+0.096$ [$+0.032, +0.165$] \\
+\multirow{2}{*}{Number of Polyps}
+& Single & $194:\ +0.061$ [$+0.033,\ +0.092$] & $582:\ +0.081$ [$+0.062,\ +0.102$] \\
+& Multiple & $6:\ +0.038$ [$0.000,\ +0.113$] & $30:\ +0.061$ [$+0.012,\ +0.119$] \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
-Crucially, as shown in Table~\ref{tab:bias_summary}, the confidence gating gain is strictly non-negative across all evaluated clinical covariates. The largest gains occur on \textbf{small polyps} ($+0.098$ on ClinicDB), which are the most clinically hazardous lesions to miss during diagnostic screening.
+The subgroup results show positive paired Dice gain estimates
+across the evaluated groups. However, some confidence intervals
+include zero, particularly for medium-sized polyps and
+medium-contrast images in Kvasir-SEG. The multiple-polyp
+Kvasir-SEG subgroup also contains only six images, making its
+estimate uncertain. These findings should therefore be
+interpreted as subgroup-level performance observations rather
+than evidence of uniform improvement across all groups.
