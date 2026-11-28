@@ -1,23 +1,2 @@
-% Section 11: Limitations
-% Author / Integrator: Kashish Fatima (Lead)
-% Clearly states the empirical and methodological boundaries of the project.
-
-\section{Limitations}
-\label{sec:limitations}
-
-To ensure sound academic integrity, several empirical and methodological boundaries of this study must be explicitly acknowledged.
-
-\subsection{Upstream Detector Proposal Ceiling}
-A fundamental limitation of two-stage promptable segmentation is its strict dependence on detector proposals. If the upstream detector fails to generate any bounding-box proposal covering a lesion, SAM 2 receives no visual prompt and the lesion is inevitably missed. On CVC-ClinicDB, $75$ out of $612$ frames ($12.3\%$) contain polyps that YOLOv8-m fails to detect even when the confidence threshold is relaxed to $0.25$. No downstream prompt refinement or fallback logic can recover these cases; overcoming this ceiling requires improving detector domain generalization itself.
-
-\subsection{Degradation Under Severe Optical Noise}
-While the framework demonstrated consistent robustness across eight of the nine corruption modes at severities 1 and 2 (Dice $+0.02$ to $+0.08$ over baseline), performance experienced catastrophic collapse under extreme Gaussian sensor noise (severity 3). At this noise level, high-frequency mucosal textures are obliterated, causing YOLO feature extraction to fail entirely ($\ge 192$ missed frames out of $200$, yielding mean Dice $< 0.04$ across all methods). Prompting cannot rescue features when upstream representation fails completely.
-
-\subsection{Single-Center Training Scope}
-Due to university project constraints and GPU budget limits, YOLOv8-m was trained exclusively on the primary Kvasir-SEG dataset. Evaluating multi-center pre-training or multi-domain joint training remains an open research direction.
-
-\subsection{Dual-Seed Computational Boundary}
-While our multi-seed evaluation across seeds $42$ and $43$ definitively confirmed that the threshold effect, the refinement neutrality, and Rule $F$'s false-alarm suppression replicate across independent detector weight initializations, training an ensemble across ten or more seeds was computationally prohibitive.
-
-\subsection{Frozen Foundation Model Weights}
-Throughout all experiments, SAM 2 weights were maintained frozen. While this evaluates the zero-shot prompting capabilities of modern foundation segmenters cleanly without catastrophic forgetting, clinical domain fine-tuning (e.g., parameter-efficient LoRA adapters) might improve boundary adherence on low-contrast flat adenomas.
+% Merged into challenges.tex as "Challenges and Limitations" (Section X).
+% File retained as empty stub to preserve modular section path.

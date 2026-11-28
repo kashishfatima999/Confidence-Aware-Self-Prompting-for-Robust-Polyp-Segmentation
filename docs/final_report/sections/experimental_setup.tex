@@ -1,29 +1,11 @@
 % Section 5: Experimental Setup and Evaluation Protocol
 % Author: Kashish Fatima (Lead)
-% Formalizes evaluation metrics, non-parametric paired bootstrap CIs, and training hyperparameters.
 
 \section{Experimental Setup}
 \label{sec:experimental_setup}
 
-\subsection{Evaluation Metrics}
-Segmentation performance is quantified using:
-\begin{enumerate}
-    \item \textbf{Per-Image Dice Similarity Coefficient (Dice):}
-    \begin{equation}
-        \text{Dice}(M, \hat{M}) = \frac{2 |M \cap \hat{M}|}{|M| + |\hat{M}|}
-    \end{equation}
-    where $M$ is the ground-truth mask and $\hat{M}$ is the binary prediction. Images with zero predicted masks are assigned a Dice score of $0.0$, ensuring that missed lesions are penalized directly.
-    \item \textbf{Mean Intersection over Union (IoU / Jaccard Index):}
-    \begin{equation}
-        \text{IoU}(M, \hat{M}) = \frac{|M \cap \hat{M}|}{|M \cup \hat{M}|}.
-    \end{equation}
-    \item \textbf{Pixel-Level Precision and Recall:} Measuring false-positive and false-negative pixel fractions across the test sets.
-    \item \textbf{Object-Level Detection Metrics:} Bounding-box precision, recall, and F1 score evaluated at IoU $\ge 0.50$ against ground-truth lesion boxes.
-    \item \textbf{Clinical Error Indicators:} The total number of missed diseased frames ($n_{\text{miss}}$) and frames containing extra false-positive boxes ($n_{\text{extra}}$).
-\end{enumerate}
+\subsection{Evaluation Metrics and Statistical Testing}
+Segmentation accuracy is measured per image using the Dice Similarity Coefficient ($\text{Dice} = \frac{2|M \cap \hat{M}|}{|M| + |\hat{M}|}$) and Intersection over Union ($\text{IoU} = \frac{|M \cap \hat{M}|}{|M \cup \hat{M}|}$), where empty predictions on polyp-bearing frames receive $0.0$. We also report pixel-level precision/recall, bounding-box precision/recall/F1 at $\text{IoU} \ge 0.50$, missed diseased frames ($n_{\text{miss}}$), and frames with extra false-positive boxes ($n_{\text{extra}}$). Statistical significance of paired differences is assessed via non-parametric bootstrap resampling ($B = 1{,}000$ iterations) reported as $95\%$ confidence intervals ($[\text{CI}_{\text{low}}, \text{CI}_{\text{high}}]$), deemed conclusive when excluding zero.
 
-\subsection{Paired Bootstrap Confidence Intervals}
-To determine whether performance differences between pipelines are statistically significant, we utilize paired non-parametric bootstrap resampling ($B = 1{,}000$ iterations). For any pair of methods ($M_1, M_2$) evaluated on the same $N$ test images, per-image paired differences $\Delta_j = m_{1, j} - m_{2, j}$ are computed. Resampling with replacement yields empirical distribution percentiles, reported as $95\%$ bootstrap confidence intervals: $[\text{CI}_{\text{low}}, \text{CI}_{\text{high}}]$. A performance gain is statistically conclusive at $\alpha = 0.05$ if and only if $\text{CI}_{\text{low}} > 0$.
-
-\subsection{Model Architecture and Training Protocol}
-The object detector is YOLOv8-m ($25.9\text{M}$ parameters) initialized from official COCO pre-trained weights. Training was executed on the Kvasir-SEG training split ($700$ images) for $50$ epochs with image resolution $640 \times 640$, batch size $16$, SGD optimizer, initial learning rate $0.01$, and weight decay $0.0005$, under random seed $42$ (\texttt{configs/yolo\_train.yaml}, DL-31). The optimal checkpoint was selected by validation mAP50-95 ($0.747$). SAM 2 utilizes the large vision backbone (\texttt{sam2\_hiera\_large.pt}, $898\text{M}$ parameters), maintained strictly frozen to evaluate zero-shot prompting capabilities. Experiments were executed on Google Colab leveraging NVIDIA T4 GPUs ($16\text{GB}$ VRAM).
+\subsection{Implementation Protocol}
+The upstream detector is YOLOv8-m ($25.9\text{M}$ parameters), initialized from COCO weights and trained on Kvasir-SEG ($700$ images) for $50$ epochs at $640 \times 640$ resolution (batch size $16$, SGD, initial learning rate $0.01$, weight decay $0.0005$, seed $42$; best validation $\text{mAP50-95} = 0.747$). The downstream segmenter is frozen SAM 2 Hiera-Large ($898\text{M}$ parameters). All training and evaluation runs were executed on NVIDIA T4 GPUs ($16\text{GB}$ VRAM).
