@@ -1,0 +1,15 @@
+% Section 12: Conclusion and Future Work
+% Author: Kashish Fatima (Lead)
+% Synthesizes project findings, practical implications, and future directions.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+This paper has presented a comprehensive empirical and theoretical study of confidence-aware self-prompting for polyp segmentation under distribution shifts. By dissecting the interaction between an upstream YOLOv8-m detector and a downstream SAM 2 foundation segmenter, we established three primary findings:
+\begin{enumerate}
+    \item \textbf{Recall-Driven Performance Gains:} Downstream segmentation improvements over the baseline (+0.061 Dice on Kvasir-SEG, +0.080 Dice on CVC-ClinicDB) are overwhelmingly driven by threshold relaxation ($0.50 \to 0.25$), recovering true polyps whose detector confidence deflated under domain shift. In contrast, geometric coordinate expansion and iterative self-prompting are statistically neutral ($C \approx T$).
+    \item \textbf{Class-Agnostic Foundation Confidence:} Inside the uncertain candidate proposal band ($[0.25, 0.50]$), SAM 2's predicted IoU score exhibits chance-level discrimination between true lesions and false boxes (AUROC $0.47$--$0.53$). Foundation segmenters evaluate prompt-to-mask boundary alignment rather than pathological semantic class, and thus cannot act as semantic proposal filters.
+    \item \textbf{Context-Gated False Alarm Suppression:} Incorporating image-level clinical context via Fallback Rule $F$ resolves the false-alarm penalty of threshold relaxation, halving extra-box errors on out-of-distribution data while fully preserving the recovered sensitivity.
+\end{enumerate}
+
+These findings provide clear architectural guidance for clinical AI engineering: in two-stage medical vision systems, developers should focus on detector domain generalization and global epidemiological priors rather than complex prompt-coordinate engineering. Future research will explore lightweight lesion-classification verification heads and domain-adversarial detector training to push beyond the proposal ceiling.

@@ -1,0 +1,87 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+% Preamble & essential packages
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, fit, calc}
+
+% Path configuration for figures
+\graphicspath{{figures/}{../../docs/figures/}}
+
+\begin{document}
+
+\title{Confidence-Aware Self-Prompting for Robust Polyp Segmentation Under Image and Domain Shifts}
+
+\author{
+  \IEEEauthorblockN{Kashish Fatima\IEEEauthorrefmark{1}, Khushbakht Sohail\IEEEauthorrefmark{2}, and Zahra Saeed\IEEEauthorrefmark{3}}
+  \IEEEauthorblockA{Department of Computer Science, National University of Computer and Emerging Sciences (FAST-NUCES)\\
+  Lahore, Pakistan\\
+  Email: \IEEEauthorrefmark{1}l242605@lhr.nu.edu.pk, \IEEEauthorrefmark{2}l242604@lhr.nu.edu.pk, \IEEEauthorrefmark{3}l242512@lhr.nu.edu.pk}
+}
+
+\maketitle
+
+% Section 0: Abstract
+\input{sections/abstract}
+
+\begin{IEEEkeywords}
+Polyp segmentation, YOLOv8, SAM 2, domain shift, confidence calibration, prompt refinement, fallback gating.
+\end{IEEEkeywords}
+
+% Section 1: Introduction (Lead: Kashish Fatima)
+\input{sections/introduction}
+
+% Section 2: Related Work (Lead: Kashish Fatima)
+\input{sections/related_work}
+
+% Section 3: Datasets & Preprocessing (Lead: Khushbakht Sohail)
+\input{sections/data}
+
+% Section 4: Methodology & Architecture (Lead: Zahra Saeed)
+\input{sections/methodology}
+
+% Section 5: Experimental Setup & Metrics (Lead: Kashish Fatima)
+\input{sections/experimental_setup}
+
+% Section 6: Main Results & Cross-Domain Evaluation (Lead: Zahra Saeed)
+\input{sections/results}
+
+% Section 7: Ablation Studies & Seed Replication (Lead: Zahra Saeed)
+\input{sections/ablation}
+
+% Section 8: Error Analysis & Theoretical Insights (Lead: Zahra Saeed)
+\input{sections/error_analysis}
+
+% Section 9: Hosted Interactive Demo & Functionality (Lead: Khushbakht Sohail)
+\input{sections/demo}
+
+% Section 10: Implementation Challenges & Mitigations (Lead: Zahra Saeed)
+\input{sections/challenges}
+
+% Section 11: Limitations (Lead: Zahra Saeed)
+\input{sections/limitations}
+
+% Section 12: Conclusion & Future Work (Lead: Kashish Fatima)
+\input{sections/conclusion}
+
+% Team Contributions & Responsibility Mapping
+\input{sections/team_contributions}
+
+% References
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+% Appendix
+\appendix
+\input{appendix/tables}
+
+\end{document}

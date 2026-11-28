@@ -1,0 +1,8 @@
+% Section 0: Abstract
+% Author: Kashish Fatima (Lead)
+% Synthesizes the clinical motivation, YOLO-SAM 2 coupling, domain shift failure mode,
+% empirical threshold finding, and Fallback Rule F.
+
+\begin{abstract}
+Accurate delineation of colorectal polyps during colonoscopy is essential for early diagnosis and treatment of colorectal cancer. Recent foundation model paradigms couple object detectors with the Segment Anything Model (SAM 2) via bounding-box prompts. However, under clinical domain shifts between hospitals and optical image corruptions, detector confidence deflates, leading to severe false negatives and dropped prompts. In this work, we present a systematic empirical and theoretical study of confidence-aware prompt selection and fallback mechanisms for robust polyp segmentation. Evaluating on Kvasir-SEG and external CVC-ClinicDB across nine image corruptions and multiple detector training seeds, we isolate the fundamental mechanics of two-stage promptable segmentation. We demonstrate that downstream performance gains are primarily driven by threshold-mediated recall recovery rather than prompt coordinate refinement, reveal that foundation segmenter predicted IoU scores lack semantic discriminative capability on candidate proposals (AUROC $0.47$--$0.53$ in the uncertain band), and formulate a context-aware fallback mechanism (Rule $F$) that exploits clinical single-polyp prevalence to suppress $50\%$ of domain-shift false alarms without sacrificing segmentation accuracy.
+\end{abstract}

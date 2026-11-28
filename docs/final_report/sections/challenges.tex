@@ -1,0 +1,34 @@
+% Section 10: Implementation Challenges and Engineering Mitigations
+% Author / Integrator: Kashish Fatima (Lead)
+% Documenting the engineering hurdles faced across the project lifecycle and mitigations.
+
+\section{Implementation Challenges}
+\label{sec:challenges}
+
+Engineering two-stage vision pipelines combining heavy foundation models with real-time detectors across constrained academic hardware presented several engineering challenges.
+
+\subsection{Cloud GPU Session Ephemerality and Dropouts}
+During Phase 3 hyperparameter validation on Google Colab, free-tier GPU runtimes periodically disconnected during silent, long-running grid evaluations. A 50-minute threshold sweep was lost when a session timed out before writing memory buffers to disk (DL-27, DL-35).
+\begin{itemize}
+    \item \textbf{Mitigation:} We re-engineered all evaluation loops to perform atomic, per-run disk serializations directly into Google Drive storage (\texttt{runs\_phase3/}). When a session disconnects, the execution driver inspects existing per-image CSVs, skips finished runs, and resumes execution seamlessly. Additionally, a headless Kaggle driver (\texttt{notebooks/05\_kaggle\_driver.ipynb}) was developed for long jobs.
+\end{itemize}
+
+\subsection{Environment and Library Version Collisions}
+Installing standard machine learning dependencies inside running Colab kernels caused breaking version collisions:
+\begin{itemize}
+    \item Upgrading Pillow inside Colab upgraded the system image backend, which clashed with OpenCV-Python and broke Colab's internal plotting utilities (DL-27).
+    \item Pydantic and Gradio version mismatches inside Hugging Face Spaces prevented app startup.
+    \item \textbf{Mitigation:} We decoupled execution environments into: (1) a minimal local CPU environment (\texttt{requirements.txt}) with OpenCV-headless for data verification and unit tests, (2) an isolated Colab configuration (\texttt{requirements-colab.txt}) that pins Ultralytics and SAM 2 by commit hash without overriding system libraries, and (3) pinned deployment manifests in \texttt{app/requirements.txt}.
+\end{itemize}
+
+\subsection{Cross-Platform SAM 2 Build Incompatibilities}
+SAM 2 contains native CUDA and C++ custom ops for multi-scale attention. Attempting to run inference in CPU-only local environments or on cloud containers without full NVCC development headers resulted in severe compilation exceptions.
+\begin{itemize}
+    \item \textbf{Mitigation:} We engineered a dynamic fallback inside the prompter wrapper (\texttt{src/pipeline/sam2\_prompter.py}) that detects hardware availability at runtime, suppresses non-critical CUDA ops, and executes forward passes cleanly in pure PyTorch CPU mode for local validation.
+\end{itemize}
+
+\subsection{Concurrent Multi-Author Branch Synchronization}
+During Phases 3 and 4, parallel development across three members on separate branches caused merge collisions in decision log numbering and statistical metric tables.
+\begin{itemize}
+    \item \textbf{Mitigation:} We instituted strict branch hygiene under the lead's direction: all script-generated numbers were routed to deterministic CSV files (\texttt{docs/tables/}), automated diff checks were enforced via GitHub Actions, and decision log entries were indexed sequentially (DL-1 to DL-47).
+\end{itemize}
