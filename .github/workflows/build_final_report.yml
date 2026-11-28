@@ -17,7 +17,7 @@ jobs:
     name: Compile IEEE LaTeX Report
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Compile LaTeX to PDF
         uses: xu-cheng/latex-action@v3
@@ -27,7 +27,7 @@ jobs:
           args: "-pdf -bibtex -file-line-error -interaction=nonstopmode"
 
       - name: Upload Compiled PDF as Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: F26-13_Final_Report_PDF
           path: docs/final_report/main.pdf
