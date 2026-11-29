@@ -1,82 +1,91 @@
-% Section 8: Error Analysis and Theoretical Insights
-% Author / Integrator: Kashish Fatima (Lead)
-% Documenting the error analysis and theoretical derivations of Zahra Saeed
-% Mathematical oracle factorization, SAM 2 IoU head AUROC proof, Bayes prior, failure taxonomy.
+%section: error analysis and theoretical insights
+%owner: zahra saeed
+%numbers from docs/tables/phase5/ (box_signals.csv, signal_auroc.csv, band_context.csv, fallback_errors.csv) and notebooks/07_phase5_analysis.ipynb
 
 \section{Error Analysis and Theoretical Insights}
 \label{sec:error_analysis}
 
-\subsection{Mathematical Decomposition of the Oracle Gap}
-Because an image with zero predicted mask receives a Dice of $0.0$, the expected dataset Dice factors cleanly into:
+\subsection{Where the Remaining Error Is}
+Because a missed image scores $0$, mean Dice splits exactly into how often an image gets a mask and how good the mask is when it does:
 \begin{equation}
-    \mathbb{E}[\text{Dice}] = P(\text{mask} > 0) \cdot \mathbb{E}[\text{Dice} \mid \text{mask} > 0].
-    \label{eq:factorization}
+\overline{\text{Dice}} = P(\text{mask}) \cdot \mathbb{E}[\text{Dice} \mid \text{mask}].
+\label{eq:factorization}
 \end{equation}
-Table~\ref{tab:oracle_factorization} decomposes the performance gap between the threshold-only model ($T$) and the ground-truth oracle ($O$).
+Table~\ref{tab:oracle_factorization} applies this to $B$, $T$ and $O$.
 
-\begin{table*}[t]
-\caption{Factorization of Mean Dice and Oracle Gap Breakdown}
+\begin{table}[t]
+\caption{Mean Dice $= P(\text{mask}) \times \mathbb{E}[\text{Dice} \mid \text{mask}]$}
 \label{tab:oracle_factorization}
 \centering
-\small
+\footnotesize
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{lcccc}
 \toprule
-\textbf{Dataset \& Pipeline} & $P(\text{mask}>0)$ & $\mathbb{E}[\text{Dice}\mid \text{mask}]$ & \textbf{Mean Dice} & \textbf{Oracle Gap} \\
+\textbf{Run} & $P(\text{mask})$ & $\mathbb{E}[\text{Dice}\mid\text{mask}]$ & \textbf{Dice} & \textbf{Gap to $O$} \\
 \midrule
-\textit{Kvasir-SEG Test} & & & & \\
-Baseline ($B$)   & 0.910 & 0.913 & 0.831 & 0.121 \\
-Threshold ($T$)  & 0.995 & 0.898 & 0.893 & 0.059 \\
-Oracle ($O$)     & 1.000 & 0.952 & 0.952 & --- \\
+\multicolumn{5}{l}{\textit{Kvasir-SEG test}} \\
+$B$ & 0.910 & 0.913 & 0.831 & 0.121 \\
+$T$ & 0.995 & 0.898 & 0.893 & 0.059 \\
+$O$ & 1.000 & 0.952 & 0.952 & --- \\
 \midrule
-\textit{CVC-ClinicDB} & & & & \\
-Baseline ($B$)   & 0.765 & 0.886 & 0.677 & 0.268 \\
-Threshold ($T$)  & 0.877 & 0.866 & 0.760 & 0.186 \\
-Oracle ($O$)     & 1.000 & 0.945 & 0.945 & --- \\
+\multicolumn{5}{l}{\textit{CVC-ClinicDB}} \\
+$B$ & 0.765 & 0.886 & 0.677 & 0.268 \\
+$T$ & 0.877 & 0.866 & 0.760 & 0.186 \\
+$O$ & 1.000 & 0.945 & 0.945 & --- \\
 \bottomrule
-\end{tabular}
-\end{table*}
+\end{tabular}%
+}
+\end{table}
 
-On Kvasir-SEG, $91.5\%$ of the remaining oracle deficit ($0.054$ of $0.059$) is attributable to boundary quality on detected images ($\mathbb{E}[\text{Dice}\mid\text{mask}]$) rather than misses. On CVC-ClinicDB, however, $62.4\%$ of the oracle deficit ($0.116$ of $0.186$) is driven by missed frames ($P(\text{mask}) = 0.877$). This proves that under domain shift, the primary performance bottleneck is detector proposal failure rather than segmentation delineation.
-
-\subsection{Why SAM 2 Fails as a Proposal Filter}
-SAM 2 outputs a predicted IoU score $s \in [0, 1]$ alongside each mask, representing the network's confidence in prompt-to-mask boundary alignment~\cite{ravi2024sam2}. In earlier planning, it was hypothesized that setting $s_{\min} = 0.60$ or $0.80$ would discard spurious false-positive detections.
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.92\textwidth]{phase5_box_signals.png}
-\caption{Box-level signal distributions on candidate proposals ($0.25 \le c < 0.50$). While SAM 2 predicted IoU scores (middle) are identically high for true polyps and false boxes, global image context (right) provides strong class discrimination.}
-\label{fig:box_signals}
-\end{figure*}
-
-To evaluate this rigorously, every candidate proposal in the uncertain band $[0.25, 0.50]$ was matched against ground-truth boxes via Hungarian matching (IoU $\ge 0.50$). Fig.~\ref{fig:box_signals} and Table~\ref{tab:auroc} report Area Under the ROC Curve (AUROC) metrics with bootstrap $95\%$ CIs.
-
-\begin{table*}[t]
-\caption{AUROC Discrimination of Signals in the Uncertain Band [$0.25, 0.50$]}
-\label{tab:auroc}
-\centering
-\small
-\begin{tabular}{lccc}
-\toprule
-\textbf{Signal Feature} & \textbf{Boxes ($n$)} & \textbf{Kvasir AUROC [95\% CI]} & \textbf{ClinicDB AUROC [95\% CI]} \\
-\midrule
-YOLO Confidence ($c$)       & $39$ / $117$ & 0.448 [0.254, 0.641] & 0.519 [0.418, 0.626] \\
-SAM 2 Score ($s$)           & $39$ / $117$ & 0.527 [0.340, 0.708] & 0.469 [0.366, 0.580] \\
-Product ($c \times s$)      & $39$ / $117$ & 0.471 [0.278, 0.666] & 0.512 [0.406, 0.615] \\
-Context ($\neg \exists c \ge 0.50$) & $39$ / $117$ & \textbf{0.766} [0.647, 0.875] & \textbf{0.678} [0.594, 0.762] \\
-\bottomrule
-\end{tabular}
-\end{table*}
-
-In the candidate band, SAM 2's predicted IoU score achieves AUROCs of $0.527$ on Kvasir and $0.469$ on ClinicDB—statistically indistinguishable from random chance. In fact, $91.3\%$ of false-positive boxes on Kvasir and $96.4\%$ on ClinicDB receive SAM 2 scores $\ge 0.80$. Because SAM 2 is class-agnostic, it outlines mucosal folds, air bubbles, and light reflections cleanly, assigning them high mask confidence. The prompter cannot judge semantic lesion identity.
-
-\subsection{Clinical Prior and Fallback Rule $F$}
-While proposal-level scores fail, image-level context provides powerful discrimination: the binary indicator $\mathbb{I}(\neg \exists c \ge 0.50)$ achieves AUROCs of $0.766$ and $0.678$ (Table~\ref{tab:auroc}). Under asymmetric clinical costs~\cite{elkan2001foundations}, an uncertain detection should be accepted if and only if $P(\text{polyp} \mid \text{box}) \cdot \text{Cost}(\text{miss}) > (1 - P(\text{polyp} \mid \text{box})) \cdot \text{Cost}(\text{false alarm})$. When a frame lacks any confident box, $P(\text{polyp} \mid \text{band box}) \approx 0.52$, making acceptance optimal. When a confident box already exists, $P(\text{second polyp} \mid \text{band box}) < 0.05$, making suppression optimal.
+The lower threshold raises the first factor and costs a little of the second: on Kvasir-SEG, $P(\text{mask})$ goes from $0.910$ to $0.995$ while $\mathbb{E}[\text{Dice} \mid \text{mask}]$ falls from $0.913$ to $0.898$, because the rescued images are harder and $T$ adds false boxes. What is left depends on the domain. Writing the gap from $T$ to $O$ as $(P_O - P_T)\,\mathbb{E}_O + P_T\,(\mathbb{E}_O - \mathbb{E}_T)$, the gap on Kvasir-SEG is $0.005$ from missed images and $0.054$ from box quality, so almost all of it comes from wrong, extra or loose boxes. On CVC-ClinicDB it is $0.116$ from missed images and $0.070$ from box quality: $62\%$ of the remaining error is images where the detector proposes nothing above $0.25$. Under domain shift the limit is the detector, not the segmenter.
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=0.88\textwidth]{phase5_fallback_taxonomy.png}
-\caption{Failure taxonomy transitions comparing Baseline ($B$), Threshold ($T$), and Fallback ($F_C$) on CVC-ClinicDB. Rule $F$ cuts extra-box errors from $59$ to $29$ while preserving the recovered missed cases.}
+\caption{One failure label per image for $B$, $T$, $C$ and $F_C$ on both test sets, as a share of all images. The lower threshold turns missed images (purple) into extra-box images (blue); the fallback rule removes many of these extra boxes without bringing the misses back.}
 \label{fig:fallback_taxonomy}
 \end{figure*}
 
-Fig.~\ref{fig:fallback_taxonomy} visualizes the resulting error taxonomy shifts. Fallback Rule $F_C$ cuts extra-box errors on ClinicDB from $59$ down to $29$ ($50.8\%$ reduction), raising box precision from $0.671$ to $0.716$ and box F1 from $0.746$ to $0.759$ without forfeiting recovered polyps.
+Fig.~\ref{fig:fallback_taxonomy} shows the same effect per image. With the lower threshold, missed images become images with a correct box plus an extra false one. Where $F$ is worse than $T$ on CVC-ClinicDB ($26$ images), it is mostly because the box that box-level matching calls false (IoU below $0.5$ with every ground-truth box) in fact covered part of a large or irregular polyp, or a second polyp; removing it lowers Dice.
+
+\subsection{Domain Shift Lowers Detector Confidence}
+A detector's confidence is calibrated, at best, on its training distribution, and under dataset shift its scores drift, usually downwards~\cite{ovadia2019can}. Our logs show this directly. The median confidence of true polyp boxes falls from $0.873$ on Kvasir-SEG to $0.794$ on CVC-ClinicDB; the share of true boxes at $0.50$ or above falls from $88.6\%$ to $77.3\%$; and the share below $0.25$ rises from $3.0\%$ to $12.0\%$. A threshold chosen on the training hospital therefore loses recall exactly where it matters, and lowering it moves the operating point back along the precision--recall curve. Whether that is worth it is a cost question: a box should be kept when $P(\text{polyp} \mid \text{box}) \cdot \text{cost(miss)} > (1 - P(\text{polyp} \mid \text{box})) \cdot \text{cost(false alarm)}$~\cite{elkan2001foundations}. Between $0.25$ and $0.50$, $P(\text{polyp})$ is $0.44$ on Kvasir-SEG ($17$ of $39$ boxes) and $0.52$ on CVC-ClinicDB ($61$ of $117$); in screening, where a missed polyp is the costlier error, keeping these boxes is the better decision on average.
+
+\subsection{Why SAM 2's Score Cannot Filter False Boxes}
+SAM~2's IoU head is trained to predict the overlap between its mask and the object that the \emph{prompt} points at~\cite{kirillov2023segment, ravi2024sam2}. It answers ``is this a clean segment of whatever is in the box?'', not ``is the object a polyp?''. A fold, a reflection or a bubble inside a false box is a well-defined object, so SAM~2 segments it cleanly and scores it high.
+
+To test this, every box kept by $T$ was labelled true or false against the oracle's ground-truth boxes, using the same matching as the evaluation (greedy in order of confidence, IoU $\ge 0.5$). For each signal we computed the AUROC for separating true from false boxes, with a 2,000-sample bootstrap interval (Table~\ref{tab:auroc}, Fig.~\ref{fig:box_signals}).
+
+\begin{table}[t]
+\caption{AUROC for True Versus False Boxes, $0.25 \le c < 0.50$}
+\label{tab:auroc}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcc}
+\toprule
+\textbf{Signal} & \textbf{Kvasir-SEG} ($n=39$) & \textbf{CVC-ClinicDB} ($n=117$) \\
+\midrule
+YOLO confidence $c$          & 0.448 [0.254, 0.641] & 0.519 [0.418, 0.626] \\
+SAM~2 score $s$              & 0.527 [0.340, 0.708] & 0.469 [0.366, 0.580] \\
+Product $c \times s$         & 0.471 [0.278, 0.666] & 0.512 [0.406, 0.615] \\
+No box $\ge 0.50$ in image   & \textbf{0.766} [0.647, 0.875] & \textbf{0.678} [0.594, 0.762] \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{phase5_box_signals.png}
+\caption{Every box kept by $T$ with confidence $0.25$--$0.50$, labelled against the ground-truth boxes. Left and centre: true polyps (blue dots) and false boxes (orange crosses) overlap completely in YOLO confidence and in SAM~2's predicted IoU. Right: whether the image already has a box with $c \ge 0.50$ separates them.}
+\label{fig:box_signals}
+\end{figure*}
+
+Inside the uncertain band, SAM~2's score is no better than chance ($0.53$ and $0.47$), and $91\%$ (Kvasir-SEG) and $96\%$ (CVC-ClinicDB) of the false boxes kept by $T$ score $0.80$ or more. Over all kept boxes the score does reach $0.69$ and $0.66$, but only because it is correlated with YOLO's confidence ($r = 0.36$ and $0.44$): the product of the two scores $0.861$ and $0.822$, the same as confidence alone ($0.861$ and $0.820$). SAM~2's score carries no information about class, which is why the acceptance rule never rejected a false box. The same argument explains why the candidate prompts and self-prompting were neutral: for a box on a polyp, SAM~2 is already close to the oracle, and choosing the best of several very similar candidates by a noisy estimate of quality mostly picks the candidate whose score happens to be over-estimated, so the expected gain is close to zero~\cite{smith2006optimizer}.
+
+\subsection{Image Context and the Fallback Rule}
+If neither per-box score carries the class, the information has to come from the rest of the image. Most frames show one polyp, so by Bayes' rule an uncertain box is much less likely to be a polyp when a confident box has already been found. In our logs, an uncertain box is a true polyp in $7\%$ of cases ($1$ of $14$) when the image already has a box with $c \ge 0.50$, against $64\%$ ($16$ of $25$) when it has none on Kvasir-SEG; on CVC-ClinicDB the shares are $27\%$ ($11$ of $41$) and $66\%$ ($50$ of $76$). By the cost argument above, an uncertain box should be kept when it is the best the detector found and dropped when a confident box exists, which is exactly the fallback rule.
+
+The rule has limits that follow from the same prior. It removes real second polyps and parts of large polyps, which lowers box recall on CVC-ClinicDB from $0.780$ to $0.763$. Under strong noise, where the confident box itself is more often wrong, the uncertain box it drops is sometimes the polyp: at noise severity~2, $F_C$ is below $C$ ($0.741$ against $0.761$, Appendix Table~\ref{tab:full_corruptions}). And the $75$ CVC-ClinicDB images with no box above $0.25$ are out of reach of any rule that only chooses among the detector's boxes.

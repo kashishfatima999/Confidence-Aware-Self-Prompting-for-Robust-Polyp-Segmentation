@@ -1,68 +1,65 @@
-% Section 7: Ablation Studies and Seed Replication
-% Author / Integrator: Kashish Fatima (Lead)
-% Documenting the technical ablation work of Zahra Saeed and multi-seed execution
-% Isolates prompt refinement from threshold, evaluates candidate filters, and reports seed 43 replication.
+%section: ablation studies and second detector seed
+%owner: zahra saeed
+%numbers from docs/tables/phase4/comparison.csv, docs/tables/phase3/results.md, casp_val_grid.csv and docs/tables/phase5/seed_comparison.csv
 
 \section{Ablation Studies and Replication}
 \label{sec:ablation}
 
-\subsection{Decoupling Threshold Relaxation from Prompt Refinement}
-A critical empirical question is whether CASP's gain originates from geometric prompt engineering (box expansion, center-point injection, iterative self-prompting) or simply from admitting lower-confidence detections.
+\subsection{Threshold Versus Refinement}
+CASP changes two things at once: it admits boxes down to $0.25$, and it re-prompts the uncertain ones. The ablations in Table~\ref{tab:ablation} separate the two.
 
-Comparing CASP ($C$) directly with the threshold-only baseline ($T$) provides a definitive answer:
-\begin{itemize}
-    \item On Kvasir-SEG: $\Delta\text{Dice}(C - T) = -0.002$ [$-0.006, +0.001$].
-    \item On CVC-ClinicDB: $\Delta\text{Dice}(C - T) = -0.003$ [$-0.009, +0.002$].
-\end{itemize}
-Both confidence intervals span zero. Furthermore, an ablation evaluating iterative self-prompting ($C$ vs.\ $C_{\text{noiter}}$) yielded identical Dice scores to three decimal places ($0.891$ on Kvasir, $0.757$ on ClinicDB).
+\begin{table}[t]
+\caption{Ablation: Dice and Paired Difference to $T$ [95\% CI]}
+\label{tab:ablation}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{\textbf{Kvasir-SEG}} & \multicolumn{2}{c}{\textbf{CVC-ClinicDB}} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5}
+\textbf{Run} & \textbf{Dice} & \textbf{$-\,T$} & \textbf{Dice} & \textbf{$-\,T$} \\
+\midrule
+$T$ (threshold only)       & 0.893 & --- & 0.760 & --- \\
+$C$ (CASP v1)              & 0.891 & $-0.002$ [$-0.006$, $+0.002$] & 0.757 & $-0.002$ [$-0.004$, $+0.000$] \\
+$C_{\text{noiter}}$        & 0.892 & $-0.001$ [$-0.005$, $+0.003$] & 0.757 & $-0.002$ [$-0.004$, $-0.000$] \\
+$C_{\text{all}}$           & 0.885 & $-0.008$ [$-0.021$, $+0.001$] & 0.757 & $-0.002$ [$-0.005$, $+0.001$] \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
 
-This proves that prompt coordinate refinement is statistically neutral: once a bounding box roughly encloses the polyp, SAM 2's internal transformer attention converges to the same natural object boundaries regardless of minor coordinate expansion. \textbf{The entirety of CASP's improvement over baseline $B$ is a recall effect driven by threshold relaxation ($0.50 \to 0.25$).}
+Three results follow. First, $C$ and $T$ are equal within $0.002$ Dice on both test sets, so the whole gain over $B$ comes from the lower threshold. Second, removing the self-prompting step ($C_{\text{noiter}}$) changes Dice by at most $0.001$. Third, refining every box, including the confident ones ($C_{\text{all}}$), is the worst variant on Kvasir-SEG ($-0.008$) and is worse than $T$ on $54$ images while better on $26$: for a box that already encloses the polyp, SAM~2's mask is close to the oracle mask, and re-prompting it can only move it away. The acceptance check never removed a mask that mattered: on the validation grid, raising $s_{\min}$ from $0.6$ to $0.7$ or $0.8$ never changed the number of false boxes, because SAM~2's predicted IoU is high for false boxes too. Section~\ref{sec:error_analysis} explains why.
 
-\subsection{Evaluation of Candidate Proposal Filters}
-We systematically evaluated eight alternative box-filtering criteria to determine whether uncertain false-positive boxes could be discarded using proposal-level features:
-\begin{enumerate}
-    \item SAM 2 predicted IoU $> 0.80$: Insufficient separation (AUROC $0.53$).
-    \item Iterative IoU difference $\le 0.05$: Filtered zero candidate boxes.
-    \item Aspect ratio $\le 2.5$: Removed $4$ false boxes but pruned $3$ true polyps.
-    \item Box area fraction $\le 0.35$: Discarded oversized artifacts but harmed large lesions.
-    \item Edge distance $\ge 0.02$: Ineffective against camera border artifacts.
-    \item Center cropping ($0.15 \le x_c, y_c \le 0.85$): Degraded peripheral polyp recall.
-    \item Point prompt consistency: High agreement across both true and false boxes.
-    \item Majority voting across expanded prompts: Changed Dice by $< 0.001$.
-\end{enumerate}
-None of the candidate-level geometric or foundation scores successfully isolated true lesions without simultaneously discarding valid polyps.
+\subsection{Box-Level Filters}
+If refinement does not help, the natural next step is to filter the uncertain boxes instead. We tested every per-box signal that the logs contain: YOLO confidence, SAM~2's predicted IoU, their product, and, as an image-level signal, whether the image already has a box with $c \ge 0.50$. Only the image-level signal separates true from false boxes (Table~\ref{tab:auroc}); this is what the fallback rule $F$ uses.
 
-\subsection{Multi-Seed Replication (Seed 42 vs.\ Seed 43)}
-To confirm that findings were not idiosyncratic artifacts of detector initialization in seed $42$, an identical training run was conducted using seed $43$. Table~\ref{tab:seed_comparison} compares key quantities across both independently trained detectors.
+\subsection{A Second Detector (Seed 43)}
+The fallback rule was designed after studying the errors of the seed-42 detector, so it needs a check on a detector it has not seen. YOLOv8-m was retrained with seed 43 using the same recipe, and $B$, $T$ and $C$ were repeated on both test sets with the same configurations. The new detector is slightly weaker on the test split (mAP50 $0.924$ against $0.943$, recall $0.855$ against $0.908$) and slightly stronger on validation (mAP50 $0.959$ against $0.953$). Table~\ref{tab:seed_comparison} puts the key results side by side.
 
 \begin{table*}[t]
-\caption{Replication Comparison Across Independent Detector Training Seeds}
+\caption{Key Results for the Two Detector Seeds}
 \label{tab:seed_comparison}
 \centering
 \small
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lcccc}
 \toprule
- & \multicolumn{2}{c}{\textbf{Kvasir-SEG Test}} & \multicolumn{2}{c}{\textbf{CVC-ClinicDB}} \\
+ & \multicolumn{2}{c}{\textbf{Kvasir-SEG test}} & \multicolumn{2}{c}{\textbf{CVC-ClinicDB}} \\
 \cmidrule(lr){2-3} \cmidrule(lr){4-5}
-\textbf{Metric / Quantity} & \textbf{Seed 42} & \textbf{Seed 43} & \textbf{Seed 42} & \textbf{Seed 43} \\
+\textbf{Quantity} & \textbf{Seed 42} & \textbf{Seed 43} & \textbf{Seed 42} & \textbf{Seed 43} \\
 \midrule
-Baseline ($B$) Dice           & 0.831 & 0.856 & 0.677 & 0.712 \\
-Threshold-only ($T$) Dice     & 0.893 & 0.885 & 0.760 & 0.783 \\
-CASP ($C$) Dice               & 0.891 & 0.885 & 0.757 & 0.782 \\
-Fallback ($F_T$) Dice         & 0.895 & 0.890 & 0.756 & 0.782 \\
-\midrule
-Gain: $C - B$ [95\% CI]       & $+0.061$ & $+0.028$ & $+0.080$ & $+0.070$ \\
-Gain: $F_T - T$ [95\% CI]     & $+0.002$ & $+0.005$ & $-0.003$ & $-0.000$ \\
-Missed frames ($B \to T$)     & $18 \to 1$ & $10 \to 0$ & $144 \to 75$ & $123 \to 52$ \\
-Extra-box frames ($T \to F$)  & $29 \to 21$& $25 \to 19$& $59 \to 29$  & $56 \to 24$ \\
-Box F1 ($T \to F$)            & $.871 \to .894$ & $.852 \to .873$ & $.799 \to .808$ & $.815 \to .825$ \\
+Dice $B$ / $T$ / $C$ / $F_T$       & .831 / .893 / .891 / .895 & .856 / .885 / .885 / .890 & .677 / .760 / .757 / .756 & .712 / .783 / .782 / .782 \\
+$C - B$ [95\% CI]                  & $+0.061$ [$+0.032$, $+0.090$] & $+0.028$ [$+0.004$, $+0.057$] & $+0.080$ [$+0.060$, $+0.100$] & $+0.070$ [$+0.052$, $+0.089$] \\
+$F_T - T$ [95\% CI]                & $+0.002$ [$-0.002$, $+0.006$] & $+0.005$ [$-0.006$, $+0.018$] & $-0.003$ [$-0.010$, $+0.002$] & $-0.000$ [$-0.006$, $+0.006$] \\
+Missed images $B \to T$            & $18 \to 1$ & $10 \to 0$ & $144 \to 75$ & $123 \to 52$ \\
+Extra-box images $T \to F_T$       & $29 \to 21$ & $25 \to 19$ & $59 \to 29$ & $56 \to 24$ \\
+Box F1 $T \to F_T$                 & $.871 \to .894$ & $.852 \to .873$ & $.799 \to .808$ & $.815 \to .825$ \\
+Band AUROC: SAM score / context    & $.53$ / $.77$ & $.40$ / $.74$ & $.47$ / $.68$ & $.42$ / $.63$ \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table*}
 
-The replication establishes three invariant properties across random initializations:
-\begin{enumerate}
-    \item Threshold relaxation reliably improves Dice across both seeds ($+0.028$ and $+0.070$ on seed 43).
-    \item Refinement is neutral across both detectors ($T$ matches $C$).
-    \item Fallback Rule $F$ reliably halves extra-box images on ClinicDB ($59 \to 29$ on seed 42; $56 \to 24$ on seed 43) while preserving maximum Dice.
-\end{enumerate}
+All three conclusions hold for the second detector. The lower threshold still improves on $B$ on both test sets, although by less on Kvasir-SEG ($+0.028$), where the seed-43 baseline misses fewer polyps ($10$ instead of $18$). $C$ still equals $T$. The fallback rule again matches $T$ in Dice, removes extra-box images and raises box F1, and SAM~2's score is again no better than chance in the uncertain band while the image context stays informative. Two seeds show that the conclusions are not specific to one trained detector; they do not give an interval over training randomness.

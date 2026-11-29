@@ -3,7 +3,7 @@
 numpy==2.5.3
 Pillow==12.3.0
 opencv-python-headless==5.0.0.93
-PyYAML==6.0.2             # experiment and training configs (configs/*.yaml)
+PyYAML>=6.0.2,<7         # experiment and training configs (configs/*.yaml); 6.0.3+ has wheels for Python 3.14
 pandas==2.3.3             # Phase 4 analysis tables (src/eval/compare.py, error_analysis.py)
 matplotlib==3.10.8        # Phase 4 bias-check figures (src/eval/bias_check.py)
 

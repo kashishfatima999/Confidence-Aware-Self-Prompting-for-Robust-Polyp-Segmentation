@@ -4,157 +4,187 @@
 
 AI2002 Artificial Intelligence (BDS-5A), FAST-NUCES Lahore, Fall 2026. Group **F26-13**, Track A (Research & Development). Instructor: Dr. Hajra Waheed.
 
-| Member | ID | Phase 2 responsibility |
+| Member | ID | Main work across the project |
 |---|---|---|
-| Kashish Fatima (lead) | 24L-2605 | Repository, Kvasir-SEG pipeline, shared helpers, tests and CI, submission package |
-| Khushbakht Sohail | 24L-2604 | CVC-ClinicDB pipeline, dataset statistics, domain-shift comparison |
-| Zahra Saeed | 24L-2512 | Baseline code review, Colab environment, weights, smoke test, overlay check, corruption set |
+| Kashish Fatima (lead) | 24L-2605 | Repository, Kvasir-SEG pipeline, shared helpers, tests and CI, evaluation harness, Phase 3 Colab runs, LaTeX report setup, submissions |
+| Khushbakht Sohail | 24L-2604 | CVC-ClinicDB pipeline, dataset statistics, detector and baseline, metrics and bias check, hosted demo |
+| Zahra Saeed | 24L-2512 | Environment and baseline review, corruption set, SAM 2 wrapper and CASP method, comparison and error analysis, box-level analysis and fallback rule, second detector seed |
+
+**Final deliverables**
+
+| | |
+|---|---|
+| Final report (PDF) | [`docs/submissions/phase6/F26-13.pdf`](docs/submissions/phase6/F26-13.pdf) · LaTeX source in [`docs/final_report/`](docs/final_report/) |
+| Trained detectors | [Release `v1.0`](https://github.com/kashishfatima999/Confidence-Aware-Self-Prompting-for-Robust-Polyp-Segmentation/releases/tag/v1.0): `yolov8m_kvasir_s42_best.pt`, `yolov8m_kvasir_s43_best.pt` |
+| Live demo | [Hugging Face Space](https://huggingface.co/spaces/sugarrmelonnnnn/casp-polyp-segmentation) |
+| Requirements checklist | [`docs/requirements/phase6_requirements.md`](docs/requirements/phase6_requirements.md) |
 
 ## 1. The idea
 
-Automatic polyp segmentation in colonoscopy images matters because a missed or badly outlined polyp is a missed lesion. The YOLO-SAM2 pipeline (Mansoori et al., 2024) detects a polyp with YOLOv8 and feeds the detected bounding box as a prompt to a frozen SAM 2, which draws the pixel-level mask. The mask is only as good as the box: a hesitant or badly placed detection gives SAM 2 a weak prompt.
+Automatic polyp segmentation in colonoscopy images matters because a missed or badly outlined polyp is a missed lesion. The YOLO-SAM 2 pipeline (Mansoori et al., 2024) detects a polyp with YOLOv8 and gives the detected box to a frozen SAM 2 as a prompt, and SAM 2 draws the mask. The mask is only as good as the box, and a box below the detector's confidence threshold never reaches SAM 2 at all.
 
-**Hypothesis.** Using the YOLO detection confidence to identify uncertain detections, and refining their bounding-box prompt before it reaches SAM 2, improves segmentation accuracy and robustness compared with passing the raw YOLO box.
+**CASP (confidence-aware self-prompting)** uses the detector's confidence: confident boxes go to SAM 2 as they are, very weak ones are dropped, and uncertain ones (0.25–0.6) are refined with extra candidate prompts, a self-prompting step and an acceptance check.
 
 ```
-Baseline   YOLOv8 ──box──────────────────────────────▶ SAM 2 ──▶ mask
-Proposed   YOLOv8 ──box + confidence──▶ confidence analysis ──▶ prompt refinement ──▶ SAM 2 ──▶ mask
+Baseline B   YOLOv8-m ──boxes ≥ 0.5──────────────────────────────────▶ SAM 2 ──▶ mask
+CASP C       YOLOv8-m ──boxes + confidence──▶ gate ──▶ refine uncertain boxes ──▶ SAM 2 ──▶ mask
 ```
 
-Both pipelines are evaluated with Dice and IoU on the same held-out images, then stressed in the two ways the title promises:
+Both are tested on held-out Kvasir-SEG images, on CVC-ClinicDB (another hospital, never trained on) and on nine blurred, darkened and noisy copies of the Kvasir-SEG test set.
 
-- **Domain shift:** train on Kvasir-SEG, test on CVC-ClinicDB, a dataset the model never saw.
-- **Image shift:** blur, brightness/contrast changes and noise applied to the Kvasir-SEG test images.
+**What we found.** CASP beats the baseline everywhere, but a control that only lowers the threshold to 0.25 (T) does as well: the whole gain is recall from the lower threshold. SAM 2's own quality score cannot tell a polyp box from a false one (AUROC ≈ 0.5), while image context can, which gives a simple **fallback rule F**: use the uncertain boxes only when the image has no box ≥ 0.5. F keeps the recall and halves the false boxes on the unseen hospital. All of this holds for a second, independently trained detector.
+
+| Per-image Dice (missed = 0) | Kvasir-SEG test (200) | CVC-ClinicDB (612) |
+|---|---|---|
+| B: YOLOv8-m ≥ 0.5 → SAM 2 (baseline) | 0.831 (18 missed) | 0.677 (144 missed) |
+| T: threshold 0.25 only | 0.893 (1) | 0.760 (75) |
+| C: CASP v1 | 0.891 (1) | 0.757 (75) |
+| F_T: fallback rule | 0.895 (1) | 0.756 (75) |
+| O: ground-truth boxes → SAM 2 | 0.952 (0) | 0.945 (0) |
 
 ## 2. Datasets
 
 | Dataset | Role | Size | Source |
 |---|---|---|---|
-| Kvasir-SEG (Jha et al., 2020) | Primary: train / val / test = 700 / 100 / 200 | 1,000 images with masks | https://datasets.simula.no/kvasir-seg/ |
-| CVC-ClinicDB (Bernal et al., 2015) | External test set only; never trained on | 612 frames with masks, 384 × 288 | https://polyp.grand-challenge.org/CVCClinicDB/ (Kaggle mirror `balraj98/cvcclinicdb`) |
-| Kvasir-SEG corrupted (ours) | Image-shift test set | 9 settings × 200 test images | built by `src/data/make_corruptions.py` |
+| Kvasir-SEG (Jha et al., 2020) | train / val / test = 700 / 100 / 200 | 1,000 images with masks | https://datasets.simula.no/kvasir-seg/ (Kaggle copy by the author: `debeshjha1/kvasirseg`) |
+| CVC-ClinicDB (Bernal et al., 2015) | external test set only | 612 frames with masks, 384 × 288 | https://polyp.grand-challenge.org/CVCClinicDB/ (Kaggle mirror `balraj98/cvcclinicdb`) |
+| Kvasir-SEG corrupted (ours) | image-shift test set | 9 settings × 200 test images | built by `src/data/make_corruptions.py` |
 
-Both datasets are restricted to research and educational use and are **not** stored in this repository. `docs/data_report.md` records the download source, date, size and SHA-256 (where stable) of every file used, and every number produced by the preprocessing.
+Both datasets are for research and educational use and are **not** stored in this repository. `docs/data_report.md` records the source, date, size and every number produced by the preprocessing.
 
-## 3. Where to find things
+## 3. Setup
 
-| You want | Look at |
-|---|---|
-| The Phase 2 report and notebook handed in | `docs/submissions/phase2/F26-13.pdf`, `F26-13.ipynb` |
-| The Phase 3 report and notebook for submission | `docs/submissions/phase3/F26-13.pdf` (source `report_source.html`), `F26-13.ipynb` |
-| The Phase 4 report and notebook for submission | `docs/submissions/phase4/F26-13.pdf` (source `report_source.html`), `F26-13.ipynb` |
-| The Phase 4 results and report | `docs/phase4_report.md`, `docs/tables/phase4/`, `notebooks/06_phase4_analysis.ipynb` (executed) |
-| The Phase 5 analysis and report | `docs/phase5_report.md`, `src/eval/filter_analysis.py`, `docs/tables/phase5/`, `app/`, `notebooks/07_phase5_analysis.ipynb` (executed) |
-| The Phase 5 live interactive demo | [Hugging Face Spaces](https://huggingface.co/spaces/sugarrmelonnnnn/casp-polyp-segmentation) (ZeroGPU, Gradio side-by-side comparison) |
-| The Phase 5 submission package | `docs/submissions/phase5/` (`F26-13.pdf`, `F26-13.ipynb`, `report_source.html`), `docs/requirements/phase5_requirements.md` |
-| The Phase 3 results and report | `docs/phase3_report.md`, `docs/tables/phase3/`, `notebooks/04_phase3_colab.ipynb` (executed) |
-| The course requirements and a checklist of how each is met | `docs/requirements/` |
-| The approved proposal | `docs/proposal/F26-13_Project_Proposal.pdf` |
-| Every number about the data (provenance, verification, split, statistics) | `docs/data_report.md` |
-| Why each choice was made, with alternatives and evidence | `docs/decision_log.md` |
-| How to set up Colab, the baseline's problems, the smoke test | `docs/setup_guide.md` |
-| Figures and tables | `docs/figures/`, `docs/tables/` (one folder per phase: `phase3/`, `phase4/`, `phase5/`) |
-| Who does what | `project-division/Project-Division-Phase-2.md` to `Project-Division-Phase-5.md` |
-
-## 4. Repository layout
-
-```
-.
-├── configs/                      YOLO dataset configs (kvasir.yaml, cvc_clinicdb.yaml); set `path` per machine
-├── docs/                         all documents: reports, decision log, setup guide, requirements, proposal,
-│                                 figures/, tables/, submissions/
-├── notebooks/                    02_dataset_statistics.ipynb (EDA), 03_environment_smoke_test.ipynb (Colab)
-├── project-division/             the Phase 2 work plan, with the facts checked in the baseline repo
-├── splits/                       kvasir_{train,val,test}.txt: the fixed split, one image id per line
-├── src/data/
-│   ├── common.py                 shared helpers: binarise masks, mask → boxes, box IoU, YOLO labels
-│   ├── prepare_kvasir.py         verify → clean → split → convert Kvasir-SEG, writes a report
-│   ├── prepare_clinicdb.py       verify → clean → convert CVC-ClinicDB (test only), writes a report
-│   └── make_corruptions.py       build the image-shift test set from the Kvasir test split
-├── tests/                        34 tests: helpers, split files, synthetic end-to-end runs of all three scripts
-├── .github/workflows/ci.yml      runs the tests on every push and pull request
-├── requirements.txt              local CPU environment (numpy, Pillow, OpenCV)
-├── requirements-colab.txt        model packages for Colab (ultralytics; SAM 2 pinned by commit)
-├── data/                         not in git: raw/ (untouched downloads) and processed/
-├── external/                     not in git: clone of the baseline repository, for reading only
-└── weights/                      not in git: SAM 2 and YOLO checkpoints
-```
-
-## 5. Reproduce the data preparation
-
-Needs Python 3.12 and about 500 MB of disk. No GPU.
+**CPU environment** (data preparation, analysis, tests). Python 3.12; about 500 MB of disk.
 
 ```bash
 python -m venv .venv
-.venv/Scripts/python -m pip install -r requirements.txt      # Windows; use .venv/bin/python elsewhere
-.venv/Scripts/python -m unittest discover -s tests -v        # 34 tests, about 10 s, no data needed
-
-# Kvasir-SEG: download https://datasets.simula.no/downloads/kvasir-seg.zip and unzip it into data/raw/kvasir-seg/
-.venv/Scripts/python src/data/prepare_kvasir.py
-
-# CVC-ClinicDB: download the Kaggle mirror balraj98/cvcclinicdb and put its PNG/ folder at data/raw/cvc-clinicdb/PNG/
-.venv/Scripts/python src/data/prepare_clinicdb.py
-
-# Image-shift test set (needs the processed Kvasir data)
-.venv/Scripts/python src/data/make_corruptions.py
+.venv/Scripts/python -m pip install -r requirements.txt     # Windows; use .venv/bin/python elsewhere
+.venv/Scripts/python -m unittest discover -s tests          # 100 tests, a few seconds, no data or GPU needed
 ```
 
-Each script verifies its input (counts, pairing, sizes, readability, empty masks) and stops before writing anything if a check fails. Outputs go to `data/processed/<dataset>/{images,masks,labels}/<split>/` plus a `reports/verification.json` whose numbers are the ones quoted in `docs/data_report.md`. The split files in `splits/` are reused if present, so every run on every machine produces the same split.
+**GPU environment** (training, detection, SAM 2 runs). Google Colab with a T4 runtime. The notebooks install `requirements-colab.txt` (Ultralytics, SAM 2 pinned by commit) and leave Colab's own numpy, Pillow and OpenCV untouched. `docs/setup_guide.md` explains each step and lists the problems we hit and how they were solved.
 
-Everything that needs a GPU (statistics on both datasets, YOLO + SAM 2 smoke test, and later training) runs on Google Colab: open `docs/submissions/phase2/F26-13.ipynb` or `notebooks/03_environment_smoke_test.ipynb` with a T4 runtime and *Run all* (about 10 minutes). `docs/setup_guide.md` explains each step.
+**Model files.**
 
-## 6. Phase 3: baseline and method
-
-Decisions DL-30 to DL-38. Everything below runs on Colab (`notebooks/04_phase3_colab.ipynb`, executed copy committed); the harness and the method logic are tested without a GPU. Full numbers: `docs/tables/phase3/results.md`; reading: `docs/phase3_report.md`.
-
-| Per-image Dice (misses = 0) | Kvasir-SEG test (200) | CVC-ClinicDB (612, never trained on) |
+| File | What | Where |
 |---|---|---|
-| B: YOLOv8-m ≥ 0.5 → SAM 2 (baseline) | 0.831 (18 missed) | 0.677 (144 missed) |
-| T: threshold 0.25, nothing else | 0.893 (1) | 0.759 (75) |
-| C: CASP v1 | **0.891** (1) | **0.757** (75) |
-| O: ground-truth boxes → SAM 2 | 0.952 (0) | 0.945 (0) |
+| `yolov8m_kvasir_s42_best.pt` | YOLOv8-m trained on Kvasir-SEG, seed 42 (used for all main results) | [Release v1.0](https://github.com/kashishfatima999/Confidence-Aware-Self-Prompting-for-Robust-Polyp-Segmentation/releases/tag/v1.0) |
+| `yolov8m_kvasir_s43_best.pt` | the same recipe with seed 43 (replication) | [Release v1.0](https://github.com/kashishfatima999/Confidence-Aware-Self-Prompting-for-Robust-Polyp-Segmentation/releases/tag/v1.0) |
+| `sam2_hiera_large.pt` | SAM 2 Hiera-L, used frozen | official checkpoint: https://dl.fbaipublicfiles.com/segment_anything_2/072824/sam2_hiera_large.pt |
 
-CASP beats the baseline on both test sets and on all nine corrupted settings; the ablation shows the gain is the confidence gate (T = C), while the refinement and acceptance steps are neutral in v1 (DL-38). The detector is the whole remaining gap.
+Put them in `weights/` (not tracked by git). The commands below assume `weights/best.pt` for the seed-42 detector.
+
+## 4. Running the pipeline
+
+**Step 1: data** (CPU). Download the datasets into `data/raw/` as below, then:
 
 ```bash
-python src/train_yolo.py                                                   # YOLOv8-m, recipe in configs/yolo_train.yaml
-python src/pipeline/detect.py --weights runs/yolo/yolov8m_kvasir_s42/weights/best.pt --dataset kvasir_test
-python src/pipeline/run_experiment.py --config configs/experiments/baseline.yaml --dataset kvasir_test
-python src/pipeline/run_experiment.py --config configs/experiments/casp.yaml --dataset kvasir_test --save-masks
-python src/eval/summarize.py                                               # -> docs/tables/phase3/results.{csv,md}
+# Kvasir-SEG unzipped so that data/raw/kvasir-seg/Kvasir-SEG/images/ exists
+python src/data/prepare_kvasir.py --raw data/raw/kvasir-seg/Kvasir-SEG
+# CVC-ClinicDB: the PNG/ folder of the Kaggle mirror at data/raw/cvc-clinicdb/PNG/
+python src/data/prepare_clinicdb.py
+# the nine corrupted copies of the Kvasir-SEG test split
+python src/data/make_corruptions.py
 ```
 
-| Piece | Where |
+Each script checks its input (counts, pairing, sizes, readability, empty masks) and stops before writing anything if a check fails. Outputs go to `data/processed/<dataset>/` with a `reports/verification.json`. The split files in `splits/` are reused, so every machine gets the same split.
+
+**Step 2: detector, detections and SAM 2 runs** (GPU). The simplest way is `notebooks/04_phase3_colab.ipynb` on Colab (*Run all*): it downloads and prepares both datasets, trains or reuses the detector, builds the detection caches and runs every pipeline on every test set, saving each finished run to Google Drive so a disconnect only loses the run in progress. `notebooks/08_phase5_seed43_colab.ipynb` repeats this for the second seed. The individual commands are:
+
+```bash
+python src/train_yolo.py                                          # recipe: configs/yolo_train.yaml
+python src/pipeline/detect.py --weights weights/best.pt --dataset kvasir_test
+python src/pipeline/run_experiment.py --config configs/experiments/casp.yaml --dataset kvasir_test
+```
+
+`--dataset` is `kvasir_val`, `kvasir_test`, `clinicdb` or `kvasir_corrupted/<setting>` (e.g. `kvasir_corrupted/blur_s1`). `--config` is one of `configs/experiments/`: `baseline` (B), `threshold_only` (T), `casp` (C), `casp_all`, `casp_noiter`, `oracle` (O). Each run writes `runs/<name>/<dataset>/per_image.csv`, `detections.jsonl` and `summary.json`.
+
+**Step 3: tables and analysis** (CPU, minutes). With the run folders in `runs/` (ours are in the project Drive, `MyDrive/F26-13/runs_phase3/` and `runs_phase5_s43/`):
+
+```bash
+python src/eval/summarize.py                       # -> docs/tables/phase3/results.{csv,md}
+python src/eval/compare.py --runs runs             # paired comparisons     -> docs/tables/phase4/
+python src/eval/error_analysis.py --runs runs      # failure taxonomy       -> docs/tables/phase4/
+python src/eval/bias_check.py --runs runs          # subgroup analysis      -> docs/tables/phase4/, docs/figures/
+python src/eval/filter_analysis.py --runs runs     # box signals, rule F    -> docs/tables/phase5/
+python src/eval/seed_compare.py --s42 runs --s43 runs/runs_phase5_s43   # seed 42 vs 43
+```
+
+`notebooks/06_phase4_analysis.ipynb` and `notebooks/07_phase5_analysis.ipynb` run the same steps and draw the figures; notebook 07 first checks that the committed Phase 4 tables are reproduced byte for byte.
+
+**Demo.** Live at the [Hugging Face Space](https://huggingface.co/spaces/sugarrmelonnnnn/casp-polyp-segmentation). To run it locally (see `app/README.md`):
+
+```bash
+python -m pip install -r app/requirements.txt
+set YOLO_WEIGHTS=weights\best.pt                  # Windows; use export elsewhere
+set SAM2_CHECKPOINT=weights\sam2_hiera_large.pt
+python app/app.py
+```
+
+**Report.** `cd docs/final_report && latexmk -pdf main.tex`. GitHub Actions builds the PDF on every change to the report.
+
+## 5. Where to find things
+
+| You want | Look at |
 |---|---|
-| Metrics (per-image + pooled Dice/IoU, misses count as 0, bootstrap CI, box P/R) | `src/eval/metrics.py` |
-| Detection cache (YOLO once per dataset at conf 0.05) | `src/pipeline/detect.py` |
-| SAM 2 wrapper (embed once, prompt many, returns predicted IoU) | `src/pipeline/sam2_prompter.py` |
-| **CASP v1**: gate by confidence, candidate prompts, SAM-score selection, self-prompt iteration, accept/reject | `src/pipeline/refine.py` |
-| Experiments B, T, C, C-all, C-noiter, O | `configs/experiments/*.yaml`, `src/pipeline/run_experiment.py` |
-| Results tables | `src/eval/summarize.py` → `docs/tables/phase3/` |
-| Same runs on Kaggle, for long jobs that must survive a closed browser | `notebooks/05_kaggle_driver.ipynb` (setup guide C9) |
-| Report | `docs/phase3_report.md` |
+| The final report and its source | `docs/submissions/phase6/F26-13.pdf`, `docs/final_report/` |
+| Each phase's report and notebook as handed in | `docs/submissions/phase2/` to `phase6/` |
+| Results tables and figures | `docs/tables/phase3/`, `phase4/`, `phase5/`; `docs/figures/` |
+| Every number about the data | `docs/data_report.md` |
+| Why each choice was made, with alternatives and evidence | `docs/decision_log.md` |
+| Environment setup, problems faced, the baseline's code issues | `docs/setup_guide.md` |
+| The course requirements and how each is met | `docs/requirements/` |
+| Who did what in each phase | `project-division/Project-Division-Phase-2.md` to `Project-Division-Phase-6.md` |
+| The approved proposal | `docs/proposal/F26-13_Project_Proposal.pdf` |
+
+## 6. Repository layout
+
+```
+.
+├── app/                          Gradio demo (B, T, C, F side by side) and its requirements
+├── configs/                      dataset configs, YOLO recipe, experiments/*.yaml (one per pipeline)
+├── docs/
+│   ├── final_report/             LaTeX source of the final report
+│   ├── submissions/phase2..6/    what was handed in for each phase
+│   ├── tables/, figures/         every result table and figure, one folder per phase
+│   └── decision_log.md, data_report.md, setup_guide.md, requirements/, proposal/
+├── notebooks/                    02 statistics, 03 smoke test, 04 Phase 3 runs (Colab), 05 Kaggle driver,
+│                                 06 Phase 4 analysis, 07 Phase 5 analysis, 08 seed-43 runs (Colab)
+├── project-division/             each phase's division of work
+├── splits/                       kvasir_{train,val,test}.txt: the fixed split
+├── src/
+│   ├── data/                     prepare_kvasir.py, prepare_clinicdb.py, make_corruptions.py, common.py
+│   ├── pipeline/                 detect.py, sam2_prompter.py, refine.py (CASP), run_experiment.py
+│   ├── eval/                     metrics, summarize, compare, error_analysis, bias_check, filter_analysis, seed_compare
+│   └── train_yolo.py
+├── tests/                        100 tests, run by CI on every push
+├── requirements.txt              CPU environment
+├── requirements-colab.txt        model packages for Colab
+├── data/, runs/, weights/        not in git: datasets, run outputs, checkpoints
+└── external/                     not in git: clone of the baseline repository, for reading only
+```
 
 ## 7. How we keep this reproducible
 
-- **Raw data is never edited.** Everything derived lives in `data/processed/`; processed images are byte-identical copies of the raw ones.
-- **One split, committed.** `splits/` is the only split anyone uses; the tests fail if the files change or stop matching seed 42.
-- **Every choice is logged.** `docs/decision_log.md` records each decision with the alternatives considered, the reason, the evidence and its status, plus a dated change log. New work adds an entry in the same commit.
-- **Numbers come from files, not memory.** The data report quotes `verification.json`; the reports quote the data report.
-- **The baseline is cited, not copied.** The baseline repository has no license, so it is cloned outside git for reading and all our code is written from scratch.
-- **Tests on every push.** CI compiles the code, runs the helper tests, runs all three preparation scripts on synthetic mini-datasets, and checks the split files were not modified.
-- **One branch per member, merged by pull request** into `main` after another member has read it (DL-21).
+- **Raw data is never edited.** Everything derived lives in `data/processed/`.
+- **One split, committed.** `splits/` is the only split anyone uses; the tests fail if it changes.
+- **One detection cache per dataset.** Every pipeline reads the same YOLO detections, so differences come only from the prompting rule.
+- **Numbers come from files.** Every table is written by a script from the saved run files; the reports quote the tables.
+- **Nothing is tuned on the test sets.** Thresholds were chosen on the Kvasir-SEG validation split; the fallback rule uses only existing thresholds.
+- **Every choice is logged.** `docs/decision_log.md` records each decision with the alternatives, the reason and the evidence.
+- **The baseline is cited, not copied.** Its repository has no license, so all our code is written from scratch.
+- **Tests on every push**, and one branch per member merged into `main` by pull request.
 
 ## 8. Status
 
 | Phase | Content | State |
 |---|---|---|
-| 1 | Problem definition and proposal (`docs/proposal/`) | done |
-| 2 | Data acquisition, cleaning, split, YOLO format, environment, tests, image-shift set | done; submitted (`docs/submissions/phase2/`) |
-| 3 | Baseline reproduction, YOLO training, confidence-aware prompt refinement (CASP v1) | done; submitted (`docs/submissions/phase3/`); record in `project-division/Project-Division-Phase-3.md` §7 |
-| 4 | Metrics, paired comparison, error taxonomy, bias check | done; submitted (`docs/submissions/phase4/`); record in `project-division/Project-Division-Phase-4.md` §7 |
-| 5 | Output analysis: gap to the oracle, box-level signals, why SAM 2's score cannot filter false boxes, fallback rule F, hosted demo | analysis and demo complete; report compilation and submission pending (`docs/phase5_report.md`, `project-division/Project-Division-Phase-5.md`) |
-| 6 | LaTeX report with methodology and architecture diagrams, challenges | not started |
+| 1 | Problem definition and proposal | done |
+| 2 | Data acquisition, cleaning, split, YOLO format, environment, image-shift set | done; submitted |
+| 3 | Baseline, YOLO training, CASP v1 | done; submitted |
+| 4 | Metrics, paired comparison, error taxonomy, bias check | done; submitted |
+| 5 | Output analysis, fallback rule F, second detector seed, hosted demo | done; submitted |
+| 6 | Final LaTeX report, model release, documentation | done (`docs/submissions/phase6/`) |
 
 ## 9. References
 
@@ -162,11 +192,11 @@ python src/eval/summarize.py                                               # -> 
 2. N. Ravi et al. *SAM 2: Segment Anything in Images and Videos.* arXiv:2408.00714, 2024.
 3. D. Jha et al. *Kvasir-SEG: A Segmented Polyp Dataset.* MMM 2020, pp. 451–462. arXiv:1911.07069.
 4. J. Bernal et al. *WM-DOVA maps for accurate polyp highlighting in colonoscopy: Validation vs. saliency maps from physicians.* Computerized Medical Imaging and Graphics 43:99–111, 2015. (CVC-ClinicDB)
-5. J. Choi et al. *Gaussian YOLOv3: An Accurate and Fast Object Detector Using Localization Uncertainty for Autonomous Driving.* arXiv:1904.04620, 2019.
-6. Y. He et al. *Bounding Box Regression with Uncertainty for Accurate Object Detection.* arXiv:1809.08545, 2019.
-7. Y. Huang et al. *On the Robustness of Segment Anything.* arXiv:2305.16220, 2023.
-8. G. Jocher et al. *Ultralytics YOLOv8.* https://github.com/ultralytics/ultralytics
+5. A. Kirillov et al. *Segment Anything.* ICCV 2023.
+6. G. Jocher et al. *Ultralytics YOLOv8.* https://github.com/ultralytics/ultralytics
+7. Y. Ovadia et al. *Can You Trust Your Model's Uncertainty? Evaluating Predictive Uncertainty Under Dataset Shift.* NeurIPS 2019.
+8. C. Elkan. *The Foundations of Cost-Sensitive Learning.* IJCAI 2001.
 
 ## License
 
-The code in this repository is released under the MIT License (see `LICENSE`). The datasets and the baseline repository keep their own terms and are not part of this license.
+The code in this repository is released under the MIT License (see `LICENSE`). The datasets, the model checkpoints from third parties and the baseline repository keep their own terms and are not part of this license.

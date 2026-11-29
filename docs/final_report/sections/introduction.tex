@@ -10,48 +10,6 @@ Colorectal cancer remains the third most commonly diagnosed malignancy and the s
 
 Deep learning architectures for polyp segmentation have evolved from specialized convolutional networks (e.g., U-Net, PraNet) toward modular, foundation-model paradigms. Notably, Mansoori et al.~\cite{mansoori2024self} proposed coupling an object detector (YOLOv8) with a frozen Segment Anything Model (SAM 2)~\cite{ravi2024sam2}. In this two-stage pipeline, the detector predicts bounding-box proposals, which serve as visual prompts directing SAM 2 to synthesize pixel-accurate segmentation masks. Because SAM 2 is trained on diverse massive-scale natural video and image datasets, its zero-shot boundary delineation capabilities are formidable.
 
-\begin{figure*}[t]
-\centering
-\resizebox{\textwidth}{!}{%
-\begin{tikzpicture}[
-    box/.style={rectangle, draw=black!75, fill=blue!8, thick, minimum width=2.3cm, minimum height=1.0cm, align=center, font=\small},
-    decision/.style={diamond, draw=black!75, fill=orange!12, thick, aspect=1.9, align=center, font=\footnotesize, inner sep=2pt},
-    process/.style={rectangle, draw=black!75, fill=green!10, thick, minimum width=2.5cm, minimum height=0.95cm, align=center, font=\footnotesize},
-    discard/.style={rectangle, dashed, draw=black!60, fill=red!6, minimum width=1.6cm, minimum height=0.65cm, align=center, font=\scriptsize},
-    output/.style={rectangle, rounded corners, draw=black!75, fill=purple!10, thick, minimum width=2.0cm, minimum height=0.95cm, align=center, font=\small},
-    arrow/.style={-Latex, thick, draw=black!80}
-]
-    % Explicit non-overlapping coordinates
-    \node[box]      (input)           at (0.0,  0.0) {Endoscopic\\Image $I$};
-    \node[box]      (yolo)            at (3.0,  0.0) {YOLOv8-m\\Detector ($s42/s43$)};
-    \node[decision] (gate)            at (6.2,  0.0) {Confidence\\$c \ge 0.50$?};
-
-    \node[process]  (baseline_prompt) at (9.8,  1.4) {Baseline Prompt\\$B: c \ge 0.50$};
-    \node[decision] (band)            at (9.8, -1.4) {Candidate Band\\$0.25 \le c < 0.50$?};
-    \node[process]  (casp_refine)     at (13.6, -1.4) {CASP Refinement\\($\pm 10\%, \pm 20\%$, center)};
-    \node[discard]  (drop)            at (9.8, -3.1) {Discard\\($c < 0.25$)};
-
-    \node[box]      (sam2)            at (17.2,  1.4) {Frozen SAM 2\\(Hiera-Large)};
-    \node[decision] (rulef)           at (17.2, -1.4) {Fallback Rule $F$:\\$\exists c \ge 0.50$ in $I$?};
-    \node[output]   (final)           at (20.6, -1.4) {Final Mask\\$\hat{M}$};
-
-    % Orthogonal non-crossing connectors
-    \draw[arrow] (input) -- (yolo);
-    \draw[arrow] (yolo) -- (gate);
-    \draw[arrow] (gate) |- node[pos=0.75, above, font=\scriptsize] {Yes} (baseline_prompt);
-    \draw[arrow] (gate) |- node[pos=0.75, below, font=\scriptsize] {No} (band);
-    \draw[arrow] (band) -- node[above, font=\scriptsize] {Yes} (casp_refine);
-    \draw[arrow] (band) -- node[right, font=\scriptsize] {No} (drop);
-    \draw[arrow] (baseline_prompt) -- (sam2);
-    \draw[arrow] (casp_refine.east) -- ++(0.65,0) |- ([yshift=-0.22cm]sam2.west);
-    \draw[arrow] (sam2) -- (rulef);
-    \draw[arrow] (rulef) -- node[above, font=\scriptsize] {Synthesize} (final);
-\end{tikzpicture}%
-}
-\caption{System architecture of the Confidence-Aware Self-Prompting (CASP) framework and context-aware Fallback Rule $F$. YOLOv8-m proposals are filtered into baseline ($c \ge 0.50$) and candidate band ($0.25 \le c < 0.50$) prompts, evaluated through SAM 2, and gated via image-level single-polyp prior context.}
-\label{fig:casp_architecture}
-\end{figure*}
-
 However, the efficacy of this two-stage paradigm rests entirely on a fragile premise: that the upstream detector reliably proposes valid lesion prompts. Under hospital domain shift (e.g., training on Kvasir-SEG and testing on CVC-ClinicDB) and optical image corruptions, deep convolutional detectors experience predictive confidence deflation~\cite{ovadia2019can}. On out-of-distribution endoscopic imagery, the median confidence of true polyp bounding boxes drops from $0.873$ to $0.794$, causing standard operational thresholds ($c \ge 0.50$) to prematurely miss $23.5\%$ ($144$ of $612$) of diseased frames.
 
 To address this failure mode, confidence-aware self-prompting (CASP) explores whether lowering the proposal admission threshold ($t_{\text{low}} = 0.25$) and refining candidate boxes geometrically can restore pipeline sensitivity. This paper presents an exhaustive empirical and theoretical analysis of this two-stage interaction, delivering four primary contributions:

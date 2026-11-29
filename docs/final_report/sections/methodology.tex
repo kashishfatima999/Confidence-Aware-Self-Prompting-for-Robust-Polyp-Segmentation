@@ -1,53 +1,128 @@
-% Section 4: Methodology and Architecture
-% Author / Integrator: Kashish Fatima (Lead)
-% Documenting the technical work of Zahra Saeed (prompter, CASP) and Kashish Fatima (eval harness)
-% Details Baseline B, Threshold T, CASP C, and Fallback Rule F.
+%section: methodology and architecture
+%owner: zahra saeed
+%method details follow src/pipeline/refine.py and configs/experiments/*.yaml
 
 \section{Methodology}
 \label{sec:methodology}
 
-The complete pipeline connects an upstream object detector to a downstream foundation segmenter through confidence-aware prompting and context-gated fallback selection, as illustrated in Fig.~\ref{fig:casp_architecture}.
+All pipelines in this work share the same two models and differ only in which detector boxes they pass on and how they prompt the segmenter. YOLOv8-m is run once per image with a low confidence threshold of $0.05$, and its boxes and confidences are cached. SAM~2 Hiera-L~\cite{ravi2024sam2} is kept frozen. Fig.~\ref{fig:casp_architecture} shows the full system.
 
-\subsection{Two-Stage Baseline Pipeline ($B$)}
-Following Mansoori et al.~\cite{mansoori2024self}, the baseline pipeline operates sequentially:
-\begin{enumerate}
-    \item \textbf{Detection:} Given colonoscopy image $I \in \mathbb{R}^{H \times W \times 3}$, YOLOv8-m predicts a set of candidate detections $\mathcal{D} = \{(\mathbf{b}_i, c_i)\}_{i=1}^N$, where $\mathbf{b}_i = [x_{\min}, y_{\min}, x_{\max}, y_{\max}]$ is the bounding box and $c_i \in [0, 1]$ is the class confidence score.
-    \item \textbf{Filtering:} Boxes satisfying $c_i \ge t_{\text{high}} = 0.50$ are admitted. If $\mathcal{D}_{0.5} = \emptyset$, an empty binary mask $\hat{M} = \mathbf{0}_{H \times W}$ is returned.
-    \item \textbf{Segmentation:} For each admitted box $\mathbf{b}_i$, frozen SAM 2 (Hiera-Large) predicts a binary mask $m_i \in \{0, 1\}^{H \times W}$.
-    \item \textbf{Aggregation:} Individual masks are aggregated via pixel-wise union: $\hat{M}_B = \bigvee_{i} m_i$.
-\end{enumerate}
+\begin{figure*}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    node distance=0.55cm and 0.6cm,
+    every node/.style={font=\footnotesize},
+    blk/.style={rectangle, rounded corners=2pt, draw=black!70, fill=blue!7, thick, minimum height=0.95cm, align=center, inner sep=4pt},
+    dec/.style={diamond, draw=black!70, fill=orange!12, thick, aspect=2.2, align=center, inner sep=1pt},
+    sam/.style={rectangle, rounded corners=2pt, draw=black!70, fill=green!10, thick, minimum height=0.95cm, align=center, inner sep=4pt},
+    drop/.style={rectangle, rounded corners=2pt, draw=black!50, fill=black!5, dashed, minimum height=0.7cm, align=center, inner sep=3pt},
+    arr/.style={-{Stealth[length=2mm]}, thick, draw=black!75},
+    lab/.style={font=\scriptsize, fill=white, inner sep=1pt}
+]
+%per-box path of casp
+\node[blk] (img) {Colonoscopy\\image $I$};
+\node[blk, right=of img] (yolo) {YOLOv8-m\\(one pass, $c \ge 0.05$)\\boxes $(\mathbf{b}_i, c_i)$};
+\node[dec, right=0.9cm of yolo] (gate) {Gate on $c_i$};
+\node[blk, right=2.1cm of gate] (cand) {Candidate prompts:\\box; box $+10\%$, $+20\%$\\per side; box $+$ centre point};
+\node[sam, right=of cand] (pick) {SAM 2: keep the\\candidate with the\\highest predicted IoU};
+\node[sam, right=of pick] (self) {Self-prompt: tight box\\$+$ centroid of the mask\\(kept if score $\ge$ before)};
+\node[dec, right=0.7cm of self] (acc) {$s \ge 0.60$ and\\fill $\ge 10\%$?};
+\node[sam, above=0.75cm of cand] (conf) {SAM 2 with the box prompt};
+\node[drop, below=0.75cm of cand] (low) {dropped};
+\node[drop, below=0.6cm of acc] (rej) {rejected};
+\node[blk, right=0.9cm of acc] (union) {Union of kept\\masks $\hat{M}$};
 
-\subsection{Threshold-Only Control ($T$)}
-To decouple the impact of threshold relaxation from geometric prompt engineering, we define the threshold-only baseline $T$. Pipeline $T$ executes identically to $B$, but lowers the admission threshold to $t_{\text{low}} = 0.25$, passing all raw detections with $c_i \ge 0.25$ directly to SAM 2 without modification.
+\draw[arr] (img) -- (yolo);
+\draw[arr] (yolo) -- (gate);
+\draw[arr] (gate) -- node[lab, above] {$0.25 \le c < 0.60$} (cand);
+\draw[arr] (gate) |- node[lab, pos=0.75, above] {$c \ge 0.60$} (conf);
+\draw[arr] (gate) |- node[lab, pos=0.75, below] {$c < 0.25$} (low);
+\draw[arr] (cand) -- (pick);
+\draw[arr] (pick) -- (self);
+\draw[arr] (self) -- (acc);
+\draw[arr] (acc) -- node[lab, above] {yes} (union);
+\draw[arr] (acc) -- node[lab, right] {no} (rej);
+\draw[arr] (conf) -| (union);
+
+%image-level rules
+\node[draw=black!40, rounded corners=3pt, fit=(img)(yolo)(gate)(cand)(pick)(self)(acc)(union)(conf)(low)(rej), inner sep=6pt, label={[font=\scriptsize\bfseries, anchor=north west]north west:(a) CASP v1 ($C$): path of one detection}] (boxa) {};
+
+\node[blk, below=1.15cm of low, xshift=-3.2cm] (B) {$B$: box prompts for\\every $c_i \ge 0.50$};
+\node[blk, right=0.5cm of B] (T) {$T$: box prompts for\\every $c_i \ge 0.25$};
+\node[dec, right=1.0cm of T] (any) {Any box with\\$c_i \ge 0.50$?};
+\node[blk, right=1.3cm of any, yshift=0.55cm] (useB) {use $B$'s mask};
+\node[blk, right=1.3cm of any, yshift=-0.55cm] (useT) {use $T$'s mask ($F_T$)\\or $C$'s mask ($F_C$)};
+\node[blk, left=0.5cm of B] (O) {$O$: box prompts from\\ground-truth masks};
+\draw[arr] (any) -- node[lab, above, pos=0.45] {yes} (useB.west);
+\draw[arr] (any) -- node[lab, below, pos=0.45] {no} (useT.west);
+\node[draw=black!40, rounded corners=3pt, fit=(O)(B)(T)(any)(useB)(useT), inner sep=6pt, label={[font=\scriptsize\bfseries, anchor=north west]north west:(b) Box-prompt pipelines and the fallback rule $F$}] (boxb) {};
+\end{tikzpicture}%
+}
+\caption{System architecture. (a) CASP v1 sends confident boxes straight to SAM~2, drops boxes below $0.25$, and refines the boxes in between: four candidate prompts, the one SAM~2 scores highest, one self-prompting step, and an acceptance check. (b) The other pipelines prompt SAM~2 with plain boxes; the fallback rule $F$ chooses between $B$ and $T$ (or $C$) per image. All pipelines read the same cached detections, and every mask is the union of the masks of the kept boxes.}
+\label{fig:casp_architecture}
+\end{figure*}
+
+\subsection{Baseline ($B$), Threshold-Only ($T$) and Oracle ($O$)}
+Given an image $I$, the detector returns boxes $\mathcal{D} = \{(\mathbf{b}_i, c_i)\}$ with $\mathbf{b}_i = [x_0, y_0, x_1, y_1]$ and confidence $c_i$. The baseline $B$ follows Mansoori et al.~\cite{mansoori2024self}: every box with $c_i \ge 0.50$ is given to SAM~2 as a box prompt, giving a mask $m_i$, and the prediction is the pixel-wise union $\hat{M}_B = \bigvee_i m_i$. If no box reaches $0.50$, the prediction is empty and the image scores Dice $0$. The threshold-only pipeline $T$ is the same with a threshold of $0.25$; it isolates the effect of admitting more boxes from the effect of changing the prompts. The oracle $O$ prompts SAM~2 with the boxes of the ground-truth mask components, so its gap to $1$ is the error of SAM~2 itself and its gap to $T$ is the error caused by the detector.
 
 \subsection{Confidence-Aware Self-Prompting (CASP v1, $C$)}
-CASP v1 incorporates candidate expansion, center-point prompt injection, and iterative self-prompting:
-\begin{enumerate}
-    \item \textbf{Proposal Partitioning:} Detections are partitioned into confident detections ($c_i \ge 0.60$) and uncertain candidates ($0.25 \le c_i < 0.60$).
-    \item \textbf{Multi-Candidate Expansion:} Each uncertain box is expanded by $10\%$ and $20\%$ along each dimension:
-    \begin{equation}
-    \begin{aligned}
-        \mathbf{b}' = \big[&x_c - (1+\alpha)\tfrac{w}{2},\; y_c - (1+\alpha)\tfrac{h}{2},\\
-        &x_c + (1+\alpha)\tfrac{w}{2},\; y_c + (1+\alpha)\tfrac{h}{2}\big]
-    \end{aligned}
-    \end{equation}
-    where $\alpha \in \{0.10, 0.20\}$ and $(x_c, y_c)$ is the box centroid.
-    \item \textbf{Point-Prompt Injection:} A positive foreground point prompt is placed at $(x_c, y_c)$ to reinforce polyp center saliency.
-    \item \textbf{Iterative Self-Prompting:} SAM 2 generates an initial mask $m_i^{(0)}$ alongside a predicted IoU score $s_i^{(0)}$. In iteration 1, $m_i^{(0)}$ is fed back into SAM 2's mask-prompt input alongside the refined box to produce $m_i^{(1)}$.
-    \item \textbf{Acceptance Gate:} Mask $m_i^{(1)}$ is accepted if SAM 2's predicted IoU satisfies $s_i^{(1)} \ge s_{\min} = 0.60$ and the mask fill fraction is at least $10\%$ of box area.
-\end{enumerate}
+CASP treats a detection according to its confidence (Algorithm in Fig.~\ref{fig:casp_algorithm}). Boxes with $c_i \ge t_{\text{high}} = 0.60$ are used as they are, and boxes with $c_i < t_{\text{low}} = 0.25$ are dropped. A box in between is \emph{uncertain} and is refined in four steps.
+
+\textbf{Candidate prompts.} Four prompts are built from the box: the box itself, the box enlarged by a fraction $\alpha$ of its width and height on every side,
+\begin{equation}
+\mathbf{b}^{(\alpha)} = [\,x_0 - \alpha w,\; y_0 - \alpha h,\; x_1 + \alpha w,\; y_1 + \alpha h\,],
+\end{equation}
+for $\alpha \in \{0.10, 0.20\}$ (clipped to the image), and the box together with a positive point at its centre.
+
+\textbf{Selection.} SAM~2 is run on each candidate, and the candidate whose mask has the highest predicted IoU $s$ is kept.
+
+\textbf{Self-prompting.} The tight box around the selected mask and the centroid of that mask are used as a new prompt. The new mask replaces the old one only if its predicted IoU is at least as high.
+
+\textbf{Acceptance.} The refined mask is kept if $s \ge s_{\min} = 0.60$ and the mask covers at least $10\%$ of its box; otherwise the detection is rejected.
+
+The three thresholds $t_{\text{low}} = 0.25$, $t_{\text{high}} = 0.60$ and $s_{\min} = 0.60$ were chosen by a $27$-point grid on the Kvasir-SEG validation split only and fixed before any test run.
+
+\begin{figure}[t]
+\centering
+\fbox{\begin{minipage}{0.94\columnwidth}
+\footnotesize
+\textbf{CASP v1 for one image}\\[2pt]
+\textbf{Input:} detections $\mathcal{D}$, SAM~2 embedding of $I$\\
+\textbf{Output:} mask $\hat{M}$
+\begin{algorithmic}[1]
+\STATE $\hat{M} \leftarrow \mathbf{0}$
+\FOR{each $(\mathbf{b}, c) \in \mathcal{D}$ in order of decreasing $c$}
+  \IF{$c < 0.25$}
+    \STATE skip
+  \ELSIF{$c \ge 0.60$}
+    \STATE $m \leftarrow \mathrm{SAM}(\mathbf{b})$; \quad $\hat{M} \leftarrow \hat{M} \vee m$
+  \ELSE
+    \STATE $P \leftarrow \{\mathbf{b},\, \mathbf{b}^{(0.1)},\, \mathbf{b}^{(0.2)},\, (\mathbf{b}, \text{centre})\}$
+    \STATE $(m, s) \leftarrow$ output of $\mathrm{SAM}(p)$ with highest $s$, $p \in P$
+    \STATE $(m', s') \leftarrow \mathrm{SAM}(\text{tight box}(m), \text{centroid}(m))$
+    \IF{$s' \ge s$} \STATE $(m, s) \leftarrow (m', s')$ \ENDIF
+    \IF{$s \ge 0.60$ \AND $m$ fills $\ge 10\%$ of its box}
+      \STATE $\hat{M} \leftarrow \hat{M} \vee m$
+    \ENDIF
+  \ENDIF
+\ENDFOR
+\RETURN $\hat{M}$
+\end{algorithmic}
+\end{minipage}}
+\caption{CASP v1 procedure (\texttt{src/pipeline/refine.py}).}
+\label{fig:casp_algorithm}
+\end{figure}
+
+Two ablations remove one part each: $C_{\text{noiter}}$ skips the self-prompting step, and $C_{\text{all}}$ refines every box with $c_i \ge 0.25$, including the confident ones.
 
 \subsection{Context-Aware Fallback Rule ($F$)}
-Lowering the threshold to $0.25$ recovers polyps but increases false-positive boxes. To resolve this trade-off without retraining, we exploit clinical domain epidemiology: in routine colonoscopy screening, over $95\%$ of frames contain at most one polyp~\cite{bernal2015wm, jha2020kvasir}. 
-
-Consequently, the presence of a confident detection ($c \ge 0.50$) implies that secondary candidate detections in the $[0.25, 0.50]$ band are statistically far more likely to represent spurious mucosal folds than secondary polyps. Conversely, when zero detections reach $0.50$, the uncertain candidate is likely a true polyp whose confidence score deflated under domain shift.
-
-We formalize Fallback Rule $F$ at the image level:
+Lowering the threshold to $0.25$ finds polyps that $B$ misses, but it also adds false boxes next to correct ones (Section~\ref{sec:error_analysis}). Most frames show a single polyp: $194$ of $200$ Kvasir-SEG test images and $582$ of $612$ CVC-ClinicDB images. An uncertain box is therefore far more likely to be a polyp when it is the best the detector could find than when a confident box has already been found in the same image. The fallback rule uses this at the image level:
 \begin{equation}
-    \hat{M}_{F_C}(I) = 
-    \begin{cases}
-        \hat{M}_B(I), & \text{if } \exists (\mathbf{b}_i, c_i) \in \mathcal{D} \text{ with } c_i \ge 0.50, \\
-        \hat{M}_C(I), & \text{if } \forall (\mathbf{b}_i, c_i) \in \mathcal{D}, c_i < 0.50.
-    \end{cases}
+\hat{M}_{F_T}(I) =
+\begin{cases}
+\hat{M}_B(I), & \text{if } \max_i c_i \ge 0.50,\\
+\hat{M}_T(I), & \text{otherwise.}
+\end{cases}
 \end{equation}
-Similarly, $F_T(I)$ pairs baseline $B$ with threshold-only $T$. Crucially, Rule $F$ uses only the pre-existing thresholds ($0.25$ and $0.50$) and is evaluated on held-out test splits without post-hoc tuning.
+$F_C$ is the same rule with $\hat{M}_C$ in place of $\hat{M}_T$. The rule uses only the two thresholds that already existed ($0.50$ from the baseline and $0.25$ from CASP), and it was written down before its results were computed, so nothing in it is tuned on the test sets. Because SAM~2 returns the same mask for the same box prompt, the output of $F$ on each image is exactly the output of $B$ or of $T$ ($C$), and its results are computed from their per-image results without new inference.
