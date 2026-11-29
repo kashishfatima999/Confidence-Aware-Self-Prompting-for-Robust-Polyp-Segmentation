@@ -1,0 +1,41 @@
+%section: implementation and workflow
+%owner: zahra saeed
+%every step names the script or notebook that does it
+
+\section{Implementation and Workflow}
+\label{sec:implementation}
+
+The project is a set of small scripts that each read files and write files, so every step can be run, checked and repeated on its own. GPU steps ran on Google Colab (Tesla T4); everything else runs on a CPU. Table~\ref{tab:workflow} lists the steps in order.
+
+\begin{table}[!t]
+\caption{Workflow: From Raw Data to the Reported Numbers ($^{*}$ = GPU)}
+\label{tab:workflow}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}cp{3.0cm}p{4.55cm}@{}}
+\toprule
+\textbf{\#} & \textbf{Step} & \textbf{Code} \\
+\midrule
+1 & Verify, clean, split (700/100/200) and convert Kvasir-SEG & \texttt{src/data/prepare\_kvasir.py} \\
+2 & Verify, clean, convert CVC-ClinicDB (612, test only) & \texttt{src/data/prepare\_clinicdb.py} \\
+3 & Nine corrupted copies of the Kvasir-SEG test split & \texttt{src/data/make\_corruptions.py} \\
+4$^{*}$ & Train YOLOv8-m (seed 42; seed 43 for the replication) & \texttt{src/train\_yolo.py}, \texttt{configs/yolo\_train.yaml} \\
+5$^{*}$ & Detection cache, confidence $\ge 0.05$, one JSON per dataset & \texttt{src/pipeline/detect.py} \\
+6$^{*}$ & SAM~2 runs for $B$, $T$, $C$, $C_{\text{all}}$, $C_{\text{noiter}}$, $O$ & \texttt{src/pipeline/run\_experiment.py}, \texttt{refine.py}, \texttt{sam2\_prompter.py}, \texttt{configs/experiments/} \\
+7 & Result tables, paired comparisons, failure labels, subgroups & \texttt{src/eval/summarize.py}, \texttt{compare.py}, \texttt{error\_analysis.py}, \texttt{bias\_check.py} \\
+8 & Box-level signals, fallback rule $F$, seed comparison & \texttt{src/eval/filter\_analysis.py}, \texttt{seed\_compare.py} \\
+9$^{*}$ & Interactive demo of $B$, $T$, $C$, $F_C$ & \texttt{app/app.py} (Hugging Face Space) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Data (steps 1--3).} Each preparation script checks its input first (file counts, image--mask pairing, sizes, readability, empty masks) and stops without writing anything if a check fails. Raw downloads are never changed; processed copies, masks binarised at $127$ and labels derived from the mask components go to a separate folder together with a verification report. The split is stored in three text files in the repository, so every machine uses the same images.
+
+\textbf{Detector (steps 4--5).} \texttt{train\_yolo.py} reads the training recipe from a configuration file and records the validation and test scores of the best checkpoint. The detector is then run once on each dataset at a low threshold of $0.05$ and its boxes and confidences are saved. Every pipeline reads this cache and applies its own threshold, so all pipelines see exactly the same detections and differences between them come only from the prompting rule.
+
+\textbf{Segmentation runs (step 6).} \texttt{sam2\_prompter.py} computes the SAM~2 image embedding once per image and answers many prompts from it, so trying four candidate prompts costs little extra time. \texttt{refine.py} implements the gate and CASP (Fig.~\ref{fig:casp_algorithm}), and each pipeline is a short YAML file of its thresholds. A run writes three files: the metrics of every image, a log of every candidate box (confidence, branch, chosen prompt, SAM~2 score, accepted or not), and a summary. Each finished run was copied to Google Drive immediately, so an interrupted Colab session only lost the run in progress.
+
+\textbf{Evaluation and analysis (steps 7--8).} All numbers in this report are produced by scripts that read the saved run files; none is typed by hand. Dice and IoU are computed per image with missed polyps counted as $0$, boxes are matched to ground-truth boxes greedily at IoU $\ge 0.5$, and every difference between pipelines is a paired bootstrap over the same images. The box-level analysis and the fallback rule need no new inference: they are computed from the per-box logs and per-image results of the existing runs.
+
+\textbf{Software and testing.} Python~3.12, Ultralytics 8.4.174, SAM~2 at commit \texttt{2b90b9f} and PyTorch 2.11 on Colab; numpy, pandas, OpenCV and matplotlib for analysis. Model packages and analysis packages are pinned in two separate requirement files. $100$ unit tests cover the data helpers, the preparation scripts on synthetic data, the metrics, the CASP logic with a mocked SAM~2, the analysis scripts and the demo, and run on every push through GitHub Actions. The repository also records every design decision with its alternatives and evidence in a decision log, and each phase's division of work.

@@ -410,7 +410,7 @@ Status meanings: *proposed* = suggested, not yet agreed by the group; *accepted*
 
 ### DL-45 — Box-level ground-truth labelling and AUROC discrimination analysis
 - **Date:** 2026-11-13   **Owner:** Member 1 (with Member 3)
-- **Decision:** Evaluate whether candidate prompt signals can distinguish true polyp detections from false-positive detections at the individual box level without running GPU inference. Every candidate box proposed by YOLO at threshold 0.25 is matched against the ground-truth boxes from the oracle ($O$) run (Hungarian assignment / IoU $\ge 0.5$). Calculate the Area Under the Receiver Operating Characteristic curve (AUROC) with 95% bootstrap confidence intervals (1,000 resamples) for: (1) YOLO confidence, (2) SAM 2 predicted IoU score, (3) confidence × SAM score product, and (4) image context (binary indicator: absence of any box $\ge 0.50$ in the same image).
+- **Decision:** Evaluate whether candidate prompt signals can distinguish true polyp detections from false-positive detections at the individual box level without running GPU inference. Every candidate box proposed by YOLO at threshold 0.25 is matched against the ground-truth boxes from the oracle ($O$) run, greedily in order of confidence at IoU $\ge 0.5$ (the same rule as `metrics.match_boxes` in the evaluation). Calculate the Area Under the Receiver Operating Characteristic curve (AUROC) with 95% bootstrap confidence intervals (2,000 resamples, seed 42) for: (1) YOLO confidence, (2) SAM 2 predicted IoU score, (3) confidence × SAM score product, and (4) image context (binary indicator: absence of any box $\ge 0.50$ in the same image).
 - **Alternatives considered:**
   1. Evaluate only image-level Dice and IoU metrics. Rejected: image-level averages aggregate mask overlap and conceal whether individual false alarms are being rejected or accepted.
   2. Re-run mask generation with alternative candidate-prompt selection heuristics. Rejected: Phase 3 ablations already showed candidate selection was neutral; box-level AUROC directly diagnoses why.
@@ -438,6 +438,16 @@ Status meanings: *proposed* = suggested, not yet agreed by the group; *accepted*
 - **Reason / evidence:** Training YOLOv8-m with seed 43 yields test mAP50 0.924 (vs 0.943 for seed 42) and recall 0.855 (vs 0.908). On seed 43, the confidence gate gain replicates on both datasets: $C - B = +0.028$ [+0.004, +0.057] on Kvasir-SEG and $+0.070$ [+0.052, +0.089] on ClinicDB. Fallback rule $F_T$ replicates its benefits: Dice matches $T$ (0.890 vs 0.885 on Kvasir; 0.782 vs 0.783 on ClinicDB), extra-box images decrease from 25 to 19 (Kvasir) and from 56 to 24 (ClinicDB), and box F1 improves. SAM 2 score AUROC in the uncertain band replicates as random noise (0.398 and 0.422).
 - **Status:** implemented
 - **Affects:** `notebooks/08_phase5_seed43_colab.ipynb`, `src/eval/seed_compare.py`, `tests/test_seed_compare.py`, `docs/tables/phase5/seed_comparison.*`, `docs/phase5_report.md` §3.4
+
+## Part G — Phase 6: final report and submission
+
+### DL-48 — Final report, model release and submission package
+- **Date:** 2026-11-29   **Owner:** Member 3 (report source and CI: Member 1)
+- **Decision:** The final report is one IEEE two-column LaTeX paper in `docs/final_report/` (one `.tex` file per section, built by GitHub Actions), covering the whole project rather than repeating the phase reports. Following the TA's Phase 6 text it has two sections beyond the guideline items: *Implementation and Workflow* (every step with its script or notebook) and *Running the Code and Reproducing the Results*. Every number is taken from the committed tables; no experiment is re-run. The two trained detectors are published as files of the GitHub release `v1.0` (`yolov8m_kvasir_s42_best.pt`, `yolov8m_kvasir_s43_best.pt`) and linked from the README and the report; SAM 2 is linked to its official checkpoint. The submission package is `docs/submissions/phase6/` (`F26-13.pdf` and `F26-13_latex_source.zip`), with the checklist in `docs/requirements/phase6_requirements.md`.
+- **Alternatives considered:** (1) Commit the weights to the repository. Rejected: DL-12 keeps checkpoints out of git, and release files give the same download link without growing the history. (2) Host the weights on Google Drive. Rejected: the links depend on one member's account; a release stays with the repository. (3) A video demonstration. Not required for this phase (TA); the hosted demo (DL-46) shows the system working.
+- **Reason / evidence:** TA Phase 6 submission text; guidelines §2.1 and §3.6. The report builds without errors or overfull lines (14 pages).
+- **Status:** implemented
+- **Affects:** `docs/final_report/`, `README.md`, `requirements.txt` (PyYAML range so the package installs on Python 3.14 as well), `docs/submissions/phase6/`, `docs/requirements/phase6_requirements.md`, `project-division/Project-Division-Phase-6.md`
 
 ## Change log
 
@@ -502,3 +512,4 @@ Dated record of what changed and why. One line per change; the `DL-` number link
 | 2026-11-14 | Gradio demo app, test suite, and deploy script added (`app/`, `tests/test_app_logic.py`); demo tested on Kvasir and ClinicDB. | DL-46 |
 | 2026-11-15 | Second detector trained on Colab with seed 43 (`08_phase5_seed43_colab.ipynb`); seed comparison script and tables added (`src/eval/seed_compare.py`, `docs/tables/phase5/seed_comparison.*`); headline results replicated across seeds. | DL-47 |
 | 2026-11-18 | Phase 5 report Section 1 (results, paired differences, corruptions) completed; decision log entries DL-44 to DL-47 documented; PRs #25 and #27 reviewed and merged on `kashish-phase5`. | DL-44 to DL-47 |
+| 2026-11-29 | Phase 6, Member 3 (`zahra-phase6`): report sections methodology (architecture diagram, CASP algorithm), implementation and workflow, results, ablation and second seed, error analysis, reproducibility instructions, challenges and limitations; README rewritten for the final submission (setup, model files, full pipeline, analysis, demo, report build); model release `v1.0`; submission package `docs/submissions/phase6/`; Phase 6 checklist and division file. | DL-48 |

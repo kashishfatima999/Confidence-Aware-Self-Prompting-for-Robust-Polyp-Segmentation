@@ -1,16 +1,30 @@
-% Section: Implementation Challenges and Limitations
-% Owner: Zahra Saeed
+%section: implementation challenges and limitations
+%owner: zahra saeed
+%sources: docs/setup_guide.md (problems C1-C9, baseline issues B1-B12), docs/decision_log.md, yolo results.csv and train_log.txt
 
 \section{Challenges and Limitations}
 \label{sec:challenges}
 
-\subsection{Engineering Challenges}
-Free-tier cloud GPU sessions periodically timed out during long grid sweeps; we mitigated this via atomic per-run checkpointing to persistent storage so interrupted evaluations resume cleanly without recomputation. Additionally, SAM 2's custom CUDA attention extensions and Pillow/OpenCV version conflicts across local CPU and cloud environments required decoupled dependency manifests and a runtime PyTorch CPU fallback for local validation.
+\subsection{Challenges Faced During Implementation}
 
-\subsection{Methodological and Empirical Limitations}
+\textbf{Environment setup.} The work ran on three environments: free Google Colab T4 GPUs for training and SAM~2 inference, a CPU-only setup for analysis, and GitHub Actions for tests. SAM~2 is installed from source and tries to build a CUDA extension; on Colab we built it without the extension (\texttt{SAM2\_BUILD\_CUDA=0}), which SAM~2 allows. Installing the full package list on Colab upgraded Pillow inside the running kernel, and the next image import failed. Pinning PyTorch for CI would also have made every test run download it. We therefore kept two dependency files: one with the model packages pinned for Colab, which leaves Colab's own numpy, Pillow and OpenCV untouched, and one without them for CPU and CI. Exact versions are pinned in both. On one member's Windows machine with Python~3.14, the pinned PyYAML had no prebuilt package and building it from source was blocked by the system's security policy; a newer release with a prebuilt package solved it.
+
+\textbf{Data access.} The official Kvasir-SEG download returned an empty file from Colab, and the official CVC-ClinicDB page needs a login. We used Kaggle copies instead (for Kvasir-SEG, the copy uploaded by its first author) and cite the original sources. The Kaggle copy of Kvasir-SEG stores its boxes in a different format from the official release, so we rebuilt the official box file from it. This only affects the box-agreement check, since our detector labels are derived from the masks. The JPEG masks of Kvasir-SEG are not strictly binary and were thresholded at $127$ (Section~\ref{sec:data}).
+
+\textbf{The published baseline does not run.} The released code of the YOLO--SAM~2 baseline~\cite{mansoori2024self} fails as published. The evaluation script has an indentation error and missing imports, and the data script uses notebook commands inside a Python file and moves the raw data instead of copying it. Its evaluation also drops images with no detection, so a missed polyp does not lower the score, and it pools Dice over all pixels of the dataset. In addition, the paper and the code disagree on the input size ($680$ against $640$). We wrote our own preprocessing, splits and evaluation instead. Missed images count as Dice $0$, and Dice is also reported per image. Counting missed images is also what made the missed-polyp problem visible in the first place.
+
+\textbf{Training convergence.} YOLOv8-m was trained for the fixed $50$ epochs of the baseline recipe. Validation mAP50 rose from $0.008$ after the first epoch to $0.770$ after ten. Validation mAP50--95 was still slowly rising at the end ($0.742$ at epoch $50$, best $0.749$ at epoch $46$), and the validation box loss was still falling. The detector is therefore close to, but not fully at, convergence. We kept the recipe unchanged so that our baseline stays comparable to the published one. The second training run (seed~43) peaked at epoch $49$ and gave mAP50 $0.924$ on the test split against $0.943$, so a different seed alone moves detector test accuracy by about two points. The console log of the first training run was lost when its Colab session ended, and its per-epoch results file is the record. The second run kept its full log.
+
+\textbf{Compute limits.} Free Colab deletes everything when a session ends, and it ends sessions that are idle or run too long. The first validation grid ($27$ SAM~2 runs) printed nothing while it ran; the session was dropped after about two hours, and every finished run was lost. After that, every experiment saved each run to Google Drive as soon as it finished, a run already in Drive was restored instead of recomputed, and one line was printed per run, so a disconnect cost at most one run. The detection caches were saved the same way. Caching the detections once and reusing them for every pipeline also kept each SAM~2 run to a few minutes. We prepared a Kaggle notebook as a fallback for long unattended jobs, but no job ended up needing it.
+
+\textbf{A method component that did nothing.} CASP's acceptance check was meant to reject false boxes by SAM~2's score. On the validation grid it never changed the number of false boxes at any threshold, and on the test sets CASP matched the threshold-only pipeline. Rather than tune the rule on the test data, we kept $T$ as a control in every comparison and used the logged scores to find out why. That analysis (Section~\ref{sec:error_analysis}) explains the result and led to the fallback rule.
+
+\subsection{Limitations}
 \begin{enumerate}
-    \item \textbf{Upstream Detector Proposal Ceiling:} Because SAM 2 requires a visual prompt, lesions missed entirely by YOLOv8-m even at $c \ge 0.25$ ($75$ of $612$ frames, or $12.3\%$, on CVC-ClinicDB) cannot be recovered by downstream refinement or fallback logic.
-    \item \textbf{Severe Optical Noise Collapse:} While CASP improves Dice by $+0.02$ to $+0.08$ across eight of nine corruption modes at severities 1--2, extreme Gaussian noise (severity 3) obliterates mucosal textures, causing detector failure ($\ge 192/200$ misses, Dice $< 0.04$).
-    \item \textbf{Training Scope and Seeds:} YOLOv8-m was trained solely on Kvasir-SEG; multi-center training remains future work. Multi-seed replication across seeds $42$ and $43$ confirmed all key findings, though larger ensembles were constrained by compute limits.
-    \item \textbf{Frozen Foundation Weights:} Keeping SAM 2 frozen isolates zero-shot prompting behavior, whereas parameter-efficient clinical fine-tuning could further improve boundary adherence on flat adenomas.
+    \item \textbf{The detector sets the ceiling.} SAM~2 needs a prompt, so a polyp with no box above $0.25$ cannot be recovered. This is $75$ of $612$ CVC-ClinicDB images ($12.3\%$) and most of the remaining error there.
+    \item \textbf{Severe noise.} At the strongest Gaussian noise level the detector misses $192$ of $200$ images even at $0.25$, and Dice stays below $0.04$ for every pipeline.
+    \item \textbf{One training hospital, two seeds.} The detector was trained on Kvasir-SEG only and evaluated on one other hospital. The two seeds show that the conclusions do not depend on one trained detector, but they do not give an interval over training randomness.
+    \item \textbf{Small uncertain band.} The box-level analysis rests on $39$ (Kvasir-SEG) and $117$ (CVC-ClinicDB) uncertain boxes, so its AUROC intervals are wide. A further signal that we did not test, the agreement between the masks of the candidate prompts, would need new SAM~2 runs and is left for future work.
+    \item \textbf{The fallback rule assumes one polyp.} It loses real second polyps and parts of large polyps, and it can drop the true polyp when the confident box is wrong, as under strong noise.
+    \item \textbf{Frozen segmenter.} SAM~2 was not fine-tuned on colonoscopy images. This isolates the effect of prompting but leaves possible gains in boundary quality unused; on Kvasir-SEG, box quality rather than missed images is the larger part of the remaining error.
 \end{enumerate}

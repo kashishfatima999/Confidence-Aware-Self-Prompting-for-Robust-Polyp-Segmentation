@@ -1,0 +1,47 @@
+%section: running the code and reproducing the results
+%owner: zahra saeed
+
+\section{Running the Code and Reproducing the Results}
+\label{sec:reproducibility}
+
+\begin{sloppypar}
+\def\UrlBreaks{\do\/\do-}%
+\textbf{Code, models and demo.} All code, notebooks, configuration files, result tables and this report's \LaTeX{} source are in the repository \url{https://github.com/kashishfatima999/Confidence-Aware-Self-Prompting-for-Robust-Polyp-Segmentation}. The two trained detectors (\texttt{yolov8m\_kvasir\_s42\_best.pt} and \texttt{yolov8m\_kvasir\_s43\_best.pt}) are attached to the repository's release \texttt{v1.0}. SAM~2 Hiera-L is used unchanged from its official checkpoint (\texttt{sam2\_hiera\_large.pt}). The demo runs at \url{https://huggingface.co/spaces/sugarrmelonnnnn/casp-polyp-segmentation}. The datasets are not redistributed; Kvasir-SEG and CVC-ClinicDB are downloaded from their public sources as described in the README.
+\end{sloppypar}
+
+\textbf{Setup (CPU).} Create a Python~3.12 environment, install \texttt{requirements.txt} and run the tests:
+{\footnotesize
+\begin{verbatim}
+pip install -r requirements.txt
+python -m unittest discover -s tests
+\end{verbatim}
+}
+
+\textbf{Rebuilding the tables from the saved runs (CPU, minutes).} Download the run folders from the project's Drive into \texttt{runs/} and run the analysis scripts; each one rewrites its tables in \texttt{docs/tables/}:
+{\footnotesize
+\begin{verbatim}
+python src/eval/summarize.py
+python src/eval/compare.py --runs runs
+python src/eval/error_analysis.py --runs runs
+python src/eval/bias_check.py --runs runs
+python src/eval/filter_analysis.py --runs runs
+python src/eval/seed_compare.py --s42 runs \
+    --s43 runs/runs_phase5_s43
+\end{verbatim}
+}
+\texttt{notebooks/06\_phase4\_analysis.ipynb} and \texttt{07\_phase5\_analysis.ipynb} run the same steps and draw every result figure; the second one first checks that the committed tables are reproduced byte for byte.
+
+\textbf{Re-running the experiments (GPU).} Open \texttt{notebooks/04\_phase3\_colab.ipynb} in Colab with a T4 runtime and run all cells. It downloads both datasets, prepares them, trains the detector (or reuses the weights already saved in Drive), builds the detection caches and runs every pipeline on every test set, saving each run to Drive. \texttt{notebooks/08\_phase5\_seed43\_colab.ipynb} does the same for the second seed. The individual commands are:
+{\footnotesize
+\begin{verbatim}
+python src/train_yolo.py
+python src/pipeline/detect.py --weights best.pt \
+    --dataset kvasir_test
+python src/pipeline/run_experiment.py \
+    --config configs/experiments/casp.yaml \
+    --dataset kvasir_test
+\end{verbatim}
+}
+with \texttt{--dataset} set to \texttt{kvasir\_test}, \texttt{clinicdb} or \texttt{kvasir\_corrupted/<setting>}, and \texttt{--config} to any file in \texttt{configs/experiments/}.
+
+\textbf{Building this report.} The \LaTeX{} source is in \texttt{docs/final\_report/} and is compiled with \texttt{latexmk -pdf main.tex}; GitHub Actions builds the PDF on every change.
